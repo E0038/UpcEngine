@@ -1,0 +1,73 @@
+#pragma once
+#include "Globals.h"
+#include <dxgi1_6.h>
+
+#include "ui/ImGuiPass.h"
+#include "Module.h"
+
+
+class ModuleD3D12 : public Module
+{
+public:
+    explicit ModuleD3D12(HWND h_wnd)
+        : hWnd(h_wnd)
+    {
+    }
+
+    void setWindowSize();
+    void resize();
+    bool createDrawCommandQueue();
+    bool createSwapChain();
+    bool createRenderTargets();
+    bool createCommandAllocator();
+    bool createDrawFence();
+    bool init() override;
+    void preRender() override;
+    void postRender() override;
+    void render() override;
+    bool cleanUp() override;
+    [[nodiscard]] HWND getHWnd() const { return hWnd; }
+    [[nodiscard]] IDXGISwapChain4* getSwapChain() const { return swapChain.Get(); }
+    [[nodiscard]] ID3D12Device5* getDevice() const { return device.Get(); }
+    [[nodiscard]] ID3D12GraphicsCommandList* getCommandList() const { return commandList.Get(); }
+    [[nodiscard]] ID3D12CommandAllocator* getCommandAllocator() const { return commandAllocators[currentBackBufferIdx].Get(); }
+    [[nodiscard]] ID3D12Resource* getBackBuffer() const { return backBuffers[currentBackBufferIdx].Get(); }
+    [[nodiscard]] ID3D12CommandQueue* getDrawCommandQueue() const { return drawCommandQueue.Get(); }
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getRenderTargetDescriptor() const;
+
+    [[nodiscard]] unsigned getCurrentBackBufferIdx() const { return currentBackBufferIdx; }
+    [[nodiscard]] ID3D12Fence* getDrawFence() const { return drawFence.Get(); }
+    [[nodiscard]] unsigned getWindowHeight() const { return wHeight; }
+    [[nodiscard]] unsigned getWindowWidth() const { return wWidth; }
+    [[nodiscard]] unsigned getFrameIdx() const { return currentFrameIndex; }
+    [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
+    void flush();
+
+protected:
+    unsigned wHeight = 0;
+    unsigned wWidth = 0;
+    HWND hWnd;
+    ComPtr<IDXGIFactory6> factory;
+    ComPtr<IDXGIAdapter4> adapter;
+    ComPtr<ID3D12Device5> device;
+    ComPtr<IDXGISwapChain4> swapChain;
+    ComPtr<ID3D12DescriptorHeap> rtDescriptorHeap;
+    ComPtr<ID3D12Resource> backBuffers[FRAMES_IN_FLIGHT];
+    ComPtr<ID3D12CommandAllocator> commandAllocators[FRAMES_IN_FLIGHT];
+    ComPtr<ID3D12GraphicsCommandList4> commandList;
+    ComPtr<ID3D12CommandQueue> drawCommandQueue;
+    ImGuiPass* imGui;
+
+protected:
+    unsigned currentBackBufferIdx = 0;
+    ComPtr<ID3D12Fence1> drawFence;
+    unsigned                            drawFenceCounter = 0;
+    unsigned                            drawFenceValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
+    unsigned                            frameValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
+    unsigned                            currentFrameIndex = 0;
+    unsigned                            lastCompletedFrame = 0;
+    int allowTearing = 0;
+    HANDLE drawEvent = nullptr;
+    [[nodiscard]] bool enableDebug() const;
+    bool createDevice();
+};

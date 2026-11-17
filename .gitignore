@@ -1,0 +1,8 @@
+#compiled files
+*.exe
+*.dll
+*.cso
+*.pdb
+
+.idea
+.vs
