@@ -1,0 +1,8 @@
+[submodule "Source/3rdParty/imgui-docking"]
+	path = Source/3rdParty/imgui-docking
+	url = https://github.com/ocornut/imgui.git
+    branch = docking
+[submodule "Source/3rdParty/tinygltf"]
+	path = Source/3rdParty/tinygltf
+	url = https://github.com/syoyo/tinygltf.git
+	branch =  release

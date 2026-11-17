@@ -42,6 +42,7 @@ public:
     [[nodiscard]] unsigned getFrameIdx() const { return currentFrameIndex; }
     [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
     void flush();
+    [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const {return drawCommandQueue.Get();};
 
 protected:
     unsigned wHeight = 0;

@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx12.h"
+#include "dx12/ModuleD3D12.h"
 
 ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HANDLE cpuTextHandle,
                      D3D12_GPU_DESCRIPTOR_HANDLE gpuTextHandle)
@@ -40,7 +41,19 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
 
     // Setup Platform/Renderer backends
     ImGui_ImplWin32_Init(hWnd);
-    ImGui_ImplDX12_Init(device, FRAMES_IN_FLIGHT, DXGI_FORMAT_R8G8B8A8_UNORM, nullptr, cpuTextHandle, gpuTextHandle);
+    ImGui_ImplDX12_InitInfo init_info;
+    init_info = {};
+    init_info.Device=device;
+    init_info.NumFramesInFlight=FRAMES_IN_FLIGHT;
+    init_info.RTVFormat=DXGI_FORMAT_R8G8B8A8_UNORM;
+    init_info.LegacySingleSrvCpuDescriptor=cpuTextHandle;
+    init_info.LegacySingleSrvGpuDescriptor=gpuTextHandle;
+    init_info.CommandQueue = app->getModuleD3()->getCommandQueue();
+
+    // new version 1.9 way
+    ImGui_ImplDX12_Init(&init_info);
+    // old way
+    // ImGui_ImplDX12_Init(device, FRAMES_IN_FLIGHT, DXGI_FORMAT_R8G8B8A8_UNORM, nullptr, cpuTextHandle, gpuTextHandle);
 
     // Load Fonts
     // - If no fonts are loaded, dear imgui will use the default font. You can also load multiple fonts and use ImGui::PushFont()/PopFont() to select them.
