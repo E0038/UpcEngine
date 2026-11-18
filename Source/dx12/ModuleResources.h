@@ -1,5 +1,5 @@
 #pragma once
-#include "globals.h"
+#include "Globals.h"
 #include "Module.h"
 
 class ModuleResources: public Module

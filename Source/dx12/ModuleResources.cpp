@@ -9,7 +9,7 @@ bool ModuleResources::init()
     ModuleD3D12* d3d12 = app->getModuleD3();
     ID3D12Device4* device = d3d12->getDevice();
 
-    bool ok SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator)));
+    bool ok = SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator)));
     ok = ok && SUCCEEDED(
         device->CreateCommandList1(0, D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&
             commandList)));
