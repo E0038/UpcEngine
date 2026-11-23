@@ -1,15 +1,17 @@
 #include "Globals.h"
-#include "Exersise2.h"
+
+#include "Exercise3.h"
 
 #include "Application.h"
 #include "ReadData.h"
+#include "dx12/ModuleD3D12.h"
+#include "debug_draw.hpp"
 
 struct Vertex
 {
     float x, y, z;
 };
-
-bool Exersise2::init()
+bool Exercise3::init()
 {
     bool ok = true;
 	auto device = app->getModuleD3()->getDevice();
@@ -19,7 +21,8 @@ bool Exersise2::init()
         { 0.0f, 1.0f, 0.0f }, // 1
         { 1.0f, -1.0f, 0.0f } // 2
     };
-    vertexBuffer = app->getResources()->createDefaultBuffer(vertexData, sizeof(vertexData), "Ex2Buffer");
+
+    vertexBuffer = app->getResources()->createDefaultBuffer(&vertexData[0], sizeof(vertexData), "Ex3Buffer");
 
     vertexBufferView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
     vertexBufferView.StrideInBytes = sizeof(Vertex);
@@ -27,7 +30,9 @@ bool Exersise2::init()
 
     //root signature
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc = {};
-    rootSignatureDesc.Init(0, nullptr, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    CD3DX12_ROOT_PARAMETER rootParam[1];
+    rootParam[0].InitAsConstants(sizeof(Matrix)/sizeof(UINT32), 0);
+    rootSignatureDesc.Init(1, rootParam, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     ComPtr<ID3DBlob> blob;
     if (FAILED(D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)))
         return false;
@@ -42,19 +47,19 @@ bool Exersise2::init()
 
     if (ok)
     {
+    D3D12_INPUT_ELEMENT_DESC layout[] = {
+        {.SemanticName = "MY_POSITION",
+            .SemanticIndex = 0, .Format = DXGI_FORMAT_R32G32B32_FLOAT, .InputSlot = 0,
+            .AlignedByteOffset = 0, .InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+            .InstanceDataStepRate = 0}
+
+    };
+
         //shaders
-        auto dataVS = DX::ReadData(L"ex2VertexS.cso");
+        auto dataVS = DX::ReadData(L"Ex3ContantS.cso");
         auto dataPS = DX::ReadData(L"Ex2PixelS.cso");
         psoDesc.VS = {.pShaderBytecode = dataVS.data(), .BytecodeLength = dataVS.size()};
         psoDesc.PS = {.pShaderBytecode = dataPS.data(), .BytecodeLength = dataPS.size()};
-        D3D12_INPUT_ELEMENT_DESC layout[] = {
-            {
-                .SemanticName = "MY_POSITION", .SemanticIndex = 0, .Format = DXGI_FORMAT_R32G32B32_FLOAT,
-                .InputSlot = 0, .AlignedByteOffset = 0,
-                .InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-                .InstanceDataStepRate = 0
-            }
-        };
         psoDesc.InputLayout = {
             .pInputElementDescs = layout,
             .NumElements = sizeof(layout) / sizeof(D3D12_INPUT_ELEMENT_DESC)
@@ -68,13 +73,20 @@ bool Exersise2::init()
         psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
         ok = SUCCEEDED(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
     }
+    if (ok)
+    {
+        ModuleD3D12* d3d12 = app->getModuleD3();
+
+        debugDrawPass = std::make_unique<DebugDrawPass>(d3d12->getDevice(), d3d12->getDrawCommandQueue());
+    }
 
 
     return ok;
 }
 
-void Exersise2::render()
+void Exercise3::render()
 {
+
     ModuleD3D12* d3d12 = app->getModuleD3();
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
@@ -84,27 +96,45 @@ void Exersise2::render()
         d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
 
-    const LONG width = d3d12->getWindowWidth();
-    const LONG height = d3d12->getWindowHeight();
+    const LONG width = static_cast<LONG>(d3d12->getWindowWidth());
+    const LONG height = static_cast<LONG>(d3d12->getWindowHeight());
+
+    Matrix model = Matrix::Identity;
+    Matrix view = Matrix::CreateLookAt(Vector3(0.0f, 10.0f, 10.0f), Vector3::Zero, Vector3::Up);
+    float aspect = static_cast<float>(width) / static_cast<float>(height);
+    float fov = XM_PIDIV4; // PI/4
+    Matrix proj = Matrix::CreatePerspectiveFieldOfView(fov, aspect, 0.1f, 1000.0f);
+    Matrix mvp = model * view * proj; // no transpose since I'm using row major
+
 
     D3D12_VIEWPORT viewport{
         .TopLeftX = 0.0, .TopLeftY = 0.0,
         .Width = static_cast<float>(width), .Height = static_cast<float>(height),
         .MinDepth = 0.0, .MaxDepth = 1.0
     };
-    D3D12_RECT scissor{0, 0, width, height};
+    D3D12_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
 
     float clearColor[] = {0.2f, 0.2f, 0.2f, 1.0f};
     D3D12_CPU_DESCRIPTOR_HANDLE rt = d3d12->getRenderTargetDescriptor();
+    D3D12_CPU_DESCRIPTOR_HANDLE ds = d3d12->getDepthDescriptor()->GetCPUDescriptorHandleForHeapStart();
+    commandList->ClearDepthStencilView(ds, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
     commandList->RSSetViewports(1, &viewport);
     commandList->RSSetScissorRects(1, &scissor);
-    commandList->OMSetRenderTargets(1, &rt, false, nullptr);
+    commandList->OMSetRenderTargets(1, &rt, false, &ds);
+
     commandList->ClearRenderTargetView(rt, clearColor, 0, nullptr);
     commandList->SetGraphicsRootSignature(rootSignature.Get());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST); // set the primitive topology
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+    commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix)/sizeof(DWORD32), &mvp, 0);
     commandList->DrawInstanced(3, 1, 0, 0); // finally draw 3 vertices (draw the triangle)
 
+    //debug draw
+    dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
+    Matrix aixisMat = Matrix(Vector3(1,0,0),Vector3(0,1,0),Vector3(-1.0f,-1.0f,0));
+    dd::axisTriad(ddConvert(aixisMat), 0.1f, 1.0f);
+
+    debugDrawPass->record(commandList, width, height, view, proj);
     app->getModuleD3()->getImGUI()->record(commandList);  // set the vertex buffer (using the vertex buffer view)
 
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET,

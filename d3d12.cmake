@@ -28,21 +28,14 @@ include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
 include_directories(Source/3rdParty/DirectXTex)
 
-# ---------------------------------------------------------------------------
-# Shaders
-# ---------------------------------------------------------------------------
-set(HLSL_SHADER_FILES
-        Source/shaders/Ex2PixelS.hlsl
-        Source/shaders/ex2VertexS.hlsl)
 
-set_source_files_properties(Source/shaders/Ex2PixelS.hlsl PROPERTIES VS_SHADER_TYPE "Pixel")
-set_source_files_properties(Source/shaders/ex2VertexS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
+
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
-
+        Source/Engine.rc
         Source/debug_draw.hpp
         Source/DebugDrawPass.cpp
         Source/DebugDrawPass.h
@@ -75,17 +68,19 @@ add_executable(${PROJECT_NAME} WIN32
         Source/input/Mouse.cpp
         Source/input/Mouse.h
 
-        Source/ui/ImGuiPass.cpp
-        Source/ui/ImGuiPass.h
+        Source/imgui/ImGuiPass.cpp
+        Source/imgui/ImGuiPass.h
 
-        Source/exersises/Exersise1.cpp
-        Source/exersises/Exersise1.h
-        Source/exersises/Exersise2.cpp
-        Source/exersises/Exersise2.h
+        Source/exercises/Exercise1.cpp
+        Source/exercises/Exercise1.h
+        Source/exercises/Exercise2.cpp
+        Source/exercises/Exercise2.h
+        Source/exercises/Exercise3.cpp
+        Source/exercises/Exercise3.h
 
         Source/Application.h
         Source/Application.cpp
-
+        #compile imgui backend
         Source/3rdParty/imgui-docking/imgui.cpp
         Source/3rdParty/imgui-docking/imgui_draw.cpp
         Source/3rdParty/imgui-docking/imgui_tables.cpp
@@ -93,7 +88,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
 
-        ${HLSL_SHADER_FILES})
+        ${HLSL_SHADER_FILES}
+)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
         dxguid.lib

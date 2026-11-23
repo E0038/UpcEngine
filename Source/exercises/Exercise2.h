@@ -1,10 +1,10 @@
 #pragma once
 #include "dx12/ModuleD3D12.h"
 
-class Exersise2 :public Module
+class Exercise2 :public Module
 {
 public:
-    Exersise2()
+    Exercise2()
     {
     }
 

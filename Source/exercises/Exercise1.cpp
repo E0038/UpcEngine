@@ -1,8 +1,8 @@
 #include "Globals.h"
-#include "Exersise1.h"
+#include "Exercise1.h"
 
 
-void Exersise1::render()
+void Exercise1::render()
 {
 
     ID3D12GraphicsCommandList* commandList = getCommandList();
@@ -16,7 +16,7 @@ void Exersise1::render()
     // just red
     float clearColor[] = {1.0f, 0, 0, 1.0f};
     commandList->ClearRenderTargetView(getRenderTargetDescriptor(), clearColor, 0, nullptr);
-    imGui->record(commandList);
+    // imGui->record(commandList);
 
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                                    D3D12_RESOURCE_STATE_PRESENT);

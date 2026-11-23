@@ -8,6 +8,19 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
+# ---------------------------------------------------------------------------
+# Shaders
+# ---------------------------------------------------------------------------
+set(HLSL_SHADER_FILES
+        Source/shaders/Ex2PixelS.hlsl
+        Source/shaders/ex2VertexS.hlsl
+        Source/shaders/Ex3ContantS.hlsl
+)
+
+set_source_files_properties(Source/shaders/Ex2PixelS.hlsl PROPERTIES VS_SHADER_TYPE "Pixel")
+set_source_files_properties(Source/shaders/ex2VertexS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
+set_source_files_properties(Source/shaders/Ex3ContantS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
+
 if(WIN32)
     include(d3d12.cmake)
 else()

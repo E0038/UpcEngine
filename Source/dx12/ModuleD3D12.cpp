@@ -20,7 +20,7 @@ bool ModuleD3D12::init()
 
     ck = ck && createSwapChain();
     ck = ck && createRenderTargets();
-    // ck = ck && createDepthStencil();
+    ck = ck && createDepthStencil();
     ck = ck && createCommandAllocator();
     ck = ck && createDrawFence();
 
@@ -97,7 +97,7 @@ bool ModuleD3D12::cleanUp()
 
 D3D12_CPU_DESCRIPTOR_HANDLE ModuleD3D12::getRenderTargetDescriptor() const
 {
-    return CD3DX12_CPU_DESCRIPTOR_HANDLE(rtDescriptorHeap->GetCPUDescriptorHandleForHeapStart(), currentBackBufferIdx,
+    return CD3DX12_CPU_DESCRIPTOR_HANDLE(renderTargetDescriptorHeap->GetCPUDescriptorHandleForHeapStart(), currentBackBufferIdx,
                                          device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV));
 }
 
@@ -149,6 +149,7 @@ bool ModuleD3D12::createDevice()
 
 void ModuleD3D12::resize()
 {
+    bool ok = true;
     auto currentW = wWidth;
     auto currentH = wHeight;
     setWindowSize();
@@ -161,10 +162,11 @@ void ModuleD3D12::resize()
             backBuffers[i].Reset();
             drawFenceValues[i] = 0;
         }
+        depthStencilBuffer.Reset();
 
         DXGI_SWAP_CHAIN_DESC swapChainDesc = {};
 
-        bool ok = SUCCEEDED(swapChain->GetDesc(&swapChainDesc));
+        ok = SUCCEEDED(swapChain->GetDesc(&swapChainDesc));
         ok = ok && SUCCEEDED(
             swapChain->ResizeBuffers(FRAMES_IN_FLIGHT, wWidth, wHeight, swapChainDesc.BufferDesc.Format, swapChainDesc.
                 Flags));
@@ -172,7 +174,7 @@ void ModuleD3D12::resize()
         if (wWidth > 0 && wHeight > 0)
         {
             ok = ok && createRenderTargets();
-            // ok = ok && createDepthStencil();
+            ok = ok && createDepthStencil();
         }
     }
 }
@@ -225,13 +227,13 @@ bool ModuleD3D12::createRenderTargets()
     desc.NumDescriptors = FRAMES_IN_FLIGHT;
     desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 
-    bool ok = SUCCEEDED(device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&rtDescriptorHeap)));
+    bool ok = SUCCEEDED(device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&renderTargetDescriptorHeap)));
 
     if (ok)
     {
         UINT rtvDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
-        D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle(rtDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
+        D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle(renderTargetDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
 
         for (int i = 0; ok && i < FRAMES_IN_FLIGHT; ++i)
         {
@@ -244,6 +246,41 @@ bool ModuleD3D12::createRenderTargets()
 
             rtvHandle.ptr += rtvDescriptorSize;
         }
+    }
+
+    return ok;
+}
+
+bool ModuleD3D12::createDepthStencil()
+{
+    bool ok = true;
+    D3D12_CLEAR_VALUE clearValue = {
+        .Format = DXGI_FORMAT_D32_FLOAT,
+        .DepthStencil = {.Depth = 1.0f, .Stencil = 0}
+    };
+    auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
+    CD3DX12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_D32_FLOAT,
+        wWidth, wHeight, 1, 0, 1, 0,
+        D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+
+    ok = SUCCEEDED(
+        device->CreateCommittedResource(&heapProps,
+            D3D12_HEAP_FLAG_NONE, &desc,D3D12_RESOURCE_STATE_DEPTH_WRITE,
+            &clearValue,IID_PPV_ARGS(&depthStencilBuffer)));
+    if (ok)
+    {
+        depthStencilBuffer->SetName(L"DepthStencilBuffer");
+        D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc = {
+            .Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
+            .NumDescriptors = 1,
+            .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
+        };
+        ok = SUCCEEDED(device->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&depthDescriptorHeap)));
+        if (ok) depthDescriptorHeap->SetName(L"Depth/Stencil Heap");
+
+    }
+    if (ok){
+        device->CreateDepthStencilView(depthStencilBuffer.Get(), nullptr, depthDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
     }
 
     return ok;

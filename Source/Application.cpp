@@ -1,8 +1,8 @@
 #include "Globals.h"
 #include "Application.h"
-
+#include "dx12/ModuleD3D12.h"
+#include "exercises/Exercise3.h"
 #include "input/ModuleInput.h"
-#include "exersises/Exersise2.h"
 
 
 Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
@@ -10,7 +10,8 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
     modules.push_back(resources = new ModuleResources());
-    modules.push_back(new Exersise2());
+    modules.push_back(new Exercise3());
+    // modules.push_back(new Exercise2());
 
 }
 

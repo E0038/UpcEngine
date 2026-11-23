@@ -104,33 +104,49 @@ void hwInfoUI()
 
     ImGui::End();
 }
-void About()
-{
-    ImGui::Begin("About");
-    ImGui::TextWrapped("About this Engine:");
-    ImGui::Indent();
-    ImGui::Text("○ TestEngine");
-    ImGui::Text("○ engine to learn dx12");
-    ImGui::Text("○ Made by: Sergi AN");
-    ImGui::Text("○ Libraries: ");
-    ImGui::Indent();
-    ImGui::Unindent();
-    ImGui::TextWrapped("version: 0");
-    ImGui::End();
 
-}
 
 void SceneUI()
 {
 
 }
 
-void mainMenuUI()
+void MainMenuUI()
 {
-    ImGui::BeginMainMenuBar();
-    ImGui::MenuItem("Edit");
-    ImGui::MenuItem("Help");
-    ImGui::EndMainMenuBar();
+    if (ImGui::BeginMainMenuBar())
+    {
+        if (ImGui::BeginMenu("File"))
+        {
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Edit"))
+        {
+            if (ImGui::MenuItem("Cut", "Ctrl+X")) {}
+            if (ImGui::MenuItem("Copy", "Ctrl+C")) {}
+            if (ImGui::MenuItem("Paste", "Ctrl+V")) {}
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Help"))
+        {
+            if (ImGui::MenuItem("About"))
+            {
+                ImGui::BeginPopup("About");
+                ImGui::TextWrapped("About this Engine:");
+                ImGui::Indent();
+                ImGui::Text("○ TestEngine");
+                ImGui::Text("○ engine to learn dx12");
+                ImGui::Text("○ Made by: Sergi AN");
+                ImGui::Text("○ Libraries: ");
+                ImGui::Indent();
+                ImGui::Unindent();
+                ImGui::TextWrapped("version: 0");
+                ImGui::EndPopup();
+                ImGui::EndMenu();
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::EndMainMenuBar();
+    }
 }
 
 void ImGuiPass::startFrame()
@@ -141,7 +157,7 @@ void ImGuiPass::startFrame()
 
     ImGui::NewFrame();
 
-    mainMenuUI();
+    MainMenuUI();
     hwInfoUI();
     configurationUI();
     SceneUI();

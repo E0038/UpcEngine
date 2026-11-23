@@ -2,7 +2,7 @@
 #include "Globals.h"
 #include <dxgi1_6.h>
 
-#include "ui/ImGuiPass.h"
+#include "imgui/ImGuiPass.h"
 #include "Module.h"
 
 
@@ -16,11 +16,7 @@ public:
 
     void setWindowSize();
     void resize();
-    bool createDrawCommandQueue();
-    bool createSwapChain();
-    bool createRenderTargets();
-    bool createCommandAllocator();
-    bool createDrawFence();
+
     bool init() override;
     void preRender() override;
     void postRender() override;
@@ -43,8 +39,10 @@ public:
     [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
     void flush();
     [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const {return drawCommandQueue.Get();};
+    [[nodiscard]] ComPtr<ID3D12Resource> getDepthStencilBuffer() {return depthStencilBuffer;}
+    [[nodiscard]] ComPtr<ID3D12DescriptorHeap> getDepthDescriptor() {return depthDescriptorHeap;}
 
-protected:
+private:
     unsigned wHeight = 0;
     unsigned wWidth = 0;
     HWND hWnd;
@@ -52,16 +50,18 @@ protected:
     ComPtr<IDXGIAdapter4> adapter;
     ComPtr<ID3D12Device5> device;
     ComPtr<IDXGISwapChain4> swapChain;
-    ComPtr<ID3D12DescriptorHeap> rtDescriptorHeap;
+    ComPtr<ID3D12DescriptorHeap> renderTargetDescriptorHeap;
+    ComPtr<ID3D12DescriptorHeap> depthDescriptorHeap;
     ComPtr<ID3D12Resource> backBuffers[FRAMES_IN_FLIGHT];
     ComPtr<ID3D12CommandAllocator> commandAllocators[FRAMES_IN_FLIGHT];
     ComPtr<ID3D12GraphicsCommandList4> commandList;
     ComPtr<ID3D12CommandQueue> drawCommandQueue;
+    ComPtr<ID3D12Resource> depthStencilBuffer;
+    ComPtr<ID3D12Fence1> drawFence;
+
     ImGuiPass* imGui;
 
-protected:
     unsigned currentBackBufferIdx = 0;
-    ComPtr<ID3D12Fence1> drawFence;
     unsigned                            drawFenceCounter = 0;
     unsigned                            drawFenceValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
     unsigned                            frameValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
@@ -71,4 +71,10 @@ protected:
     HANDLE drawEvent = nullptr;
     [[nodiscard]] bool enableDebug() const;
     bool createDevice();
+    bool createDrawCommandQueue();
+    bool createSwapChain();
+    bool createRenderTargets();
+    bool createCommandAllocator();
+    bool createDrawFence();
+    bool createDepthStencil();
 };
