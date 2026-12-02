@@ -1,4 +1,4 @@
-include_external_msproject(DirectXTex Source/3rdParty/DirectXTex)
+add_subdirectory(Source/3rdParty/DirectXTex)
 
 set(CMAKE_WIN32_EXECUTABLE ON)
 set(CMAKE_CXX_COMPILER_ID "MSVC")
@@ -26,9 +26,9 @@ include_directories(Source/3rdParty/WinPixEventRunTime/Include)
 include_directories(Source/3rdParty/ImGuizmo)
 include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
-include_directories(Source/3rdParty/DirectXTex)
+include_directories(Source/3rdParty/DirectXTex/DirectXTex)
+include_directories(Source/3rdParty/DirectXTex/Common)
 
-add_subdirectory(Source/3rdParty/DirectXTex)
 
 # ---------------------------------------------------------------------------
 # Executable
@@ -93,6 +93,7 @@ add_executable(${PROJECT_NAME} WIN32
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
+        DirectXTex
         dxguid.lib
         d3d12.lib
         dxgi.lib
@@ -100,6 +101,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         gdi32.lib
         user32.lib
         shell32.lib
+        windowscodecs.lib
+        uuid.lib
+        ole32.lib
 )
 # ---------------------------------------------------------------------------
 # vcpkg dependencies
