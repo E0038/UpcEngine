@@ -11,7 +11,7 @@
 #include "Globals.h"
 #include "Keyboard.h"
 
-#include "PlatformHelpers.h"
+#include "input/PlatformHelpers.h"
 
 #include <stdexcept>
 

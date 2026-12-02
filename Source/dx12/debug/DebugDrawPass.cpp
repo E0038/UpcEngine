@@ -1,9 +1,8 @@
 #define DEBUG_DRAW_IMPLEMENTATION
 
 #include "Globals.h"
-#include "DebugDrawPass.h"
-
-#include "SimpleMath.h"
+#include "dx12/debug/DebugDrawPass.h"
+#include "dx12/util/SimpleMath.h"
 
 #include <d3dcompiler.h>
 #include "d3dx12.h"

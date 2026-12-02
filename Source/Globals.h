@@ -17,7 +17,7 @@
 #include <d3d12.h>
 #include "d3dx12.h"
 
-#include "SimpleMath.h"
+#include "dx12/util/SimpleMath.h"
 
 #if USE_PIX
 #include "WinPixEventRuntime/pix3.h"
@@ -34,7 +34,7 @@ void log(const char file[], int line, const char* format, ...);
 
 #define FRAMES_IN_FLIGHT 3
 
-#include "debug_draw.hpp"
+#include "dx12/debug/debug_draw.hpp"
 inline const ddVec3& ddConvert(const Vector3& v) { return reinterpret_cast<const ddVec3&>(v); }
 inline const ddMat4x4& ddConvert(const Matrix& m) { return reinterpret_cast<const ddMat4x4&>(m); }
 

@@ -22,13 +22,13 @@ public:
     void update();
     bool cleanUp();
 
-    float getFPS() const { return 1000.0f * float(MAX_FPS_TICKS) / tickSum; }
-    float getAvgElapsedMs() const { return tickSum / float(MAX_FPS_TICKS); }
-    uint64_t getElapsedMilis() const { return elapsedMilis; }
-    ModuleD3D12* getModuleD3() const { return d3d12;}
-    ModuleResources* getResources() const { return  resources;};
+    [[nodiscard]] float getFPS() const { return 1000.0f * float(MAX_FPS_TICKS) / tickSum; }
+    [[nodiscard]] float getAvgElapsedMs() const { return tickSum / float(MAX_FPS_TICKS); }
+    [[nodiscard]] uint64_t getElapsedMilis() const { return elapsedMilis; }
+    [[nodiscard]] ModuleD3D12* getModuleD3() const { return d3d12;}
+    [[nodiscard]] ModuleResources* getResources() const { return  resources;};
 
-    bool isPaused() const { return paused; }
+    [[nodiscard]] bool isPaused() const { return paused; }
 
     bool setPaused(bool p)
     {

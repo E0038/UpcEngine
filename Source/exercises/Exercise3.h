@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../DebugDrawPass.h"
+#include "../dx12/debug/DebugDrawPass.h"
 #include "Module.h"
 
 

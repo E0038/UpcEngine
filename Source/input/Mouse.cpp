@@ -10,7 +10,7 @@
 #include "Globals.h"
 #include "Mouse.h"
 
-#include "../PlatformHelpers.h"
+#include "input/PlatformHelpers.h"
 
 #include <stdexcept>
 #include <system_error>

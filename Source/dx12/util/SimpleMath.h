@@ -993,7 +993,7 @@ namespace DirectX
             static RECT __cdecl ComputeTitleSafeArea(UINT backBufferWidth, UINT backBufferHeight) noexcept;
         };
 
-    #include "SimpleMath.inl"
+    #include "dx12/util/SimpleMath.inl"
 
     } // namespace SimpleMath
 

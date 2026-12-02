@@ -3,9 +3,9 @@
 #include "Exercise3.h"
 
 #include "Application.h"
-#include "ReadData.h"
+#include "../dx12/util/ReadData.h"
 #include "dx12/ModuleD3D12.h"
-#include "debug_draw.hpp"
+#include "../dx12/debug/debug_draw.hpp"
 
 struct Vertex
 {
@@ -51,7 +51,9 @@ bool Exercise3::init()
         {.SemanticName = "MY_POSITION",
             .SemanticIndex = 0, .Format = DXGI_FORMAT_R32G32B32_FLOAT, .InputSlot = 0,
             .AlignedByteOffset = 0, .InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-            .InstanceDataStepRate = 0}
+            .InstanceDataStepRate = 0},
+        {
+        .SemanticName = "TEXTCORD",.SemanticIndex = 0,.Format = DXGI_FORMAT_R32G32_FLOAT}
 
     };
 
@@ -75,9 +77,7 @@ bool Exercise3::init()
     }
     if (ok)
     {
-        ModuleD3D12* d3d12 = app->getModuleD3();
-
-        debugDrawPass = std::make_unique<DebugDrawPass>(d3d12->getDevice(), d3d12->getDrawCommandQueue());
+        debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getModuleD3()->getDrawCommandQueue());
     }
 
 

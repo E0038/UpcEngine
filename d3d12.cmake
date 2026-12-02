@@ -30,28 +30,28 @@ include_directories(Source/3rdParty/DirectXTex)
 
 
 
-
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
         Source/Engine.rc
-        Source/debug_draw.hpp
-        Source/DebugDrawPass.cpp
-        Source/DebugDrawPass.h
         Source/Engine.cpp
         Source/Engine.h
+        Source/dx12/debug/debug_draw.hpp
+        Source/dx12/debug/DebugDrawPass.cpp
+        Source/dx12/debug/DebugDrawPass.h
+
         Source/framework.h
         Source/Globals.cpp
         Source/Globals.h
         Source/Module.h
         Source/par_shapes.h
-        Source/PlatformHelpers.h
-        Source/ReadData.h
+        Source/input/PlatformHelpers.h
+        Source/dx12/util/ReadData.h
         Source/Resource.h
-        Source/SimpleMath.cpp
-        Source/SimpleMath.h
-        Source/SimpleMath.inl
+        Source/dx12/util/SimpleMath.cpp
+        Source/dx12/util/SimpleMath.h
+        Source/dx12/util/SimpleMath.inl
         Source/targetver.h
 
         Source/dx12/ModuleD3D12.cpp
@@ -77,7 +77,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/exercises/Exercise2.h
         Source/exercises/Exercise3.cpp
         Source/exercises/Exercise3.h
-
+        Source/exercises/Exercise4.cpp
+        Source/exercises/Exercise4.h
         Source/Application.h
         Source/Application.cpp
         #compile imgui backend

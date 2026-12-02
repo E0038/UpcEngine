@@ -2,7 +2,7 @@
 #include "Exercise2.h"
 
 #include "Application.h"
-#include "ReadData.h"
+#include "../dx12/util/ReadData.h"
 
 struct Vertex
 {

@@ -16,7 +16,7 @@
 #include <d3d12.h>
 
 #include "GamePad.h"
-#include "PlatformHelpers.h"
+#include "input/PlatformHelpers.h"
 
 #include <stdexcept>
 #include <cassert>
