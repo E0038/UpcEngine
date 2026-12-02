@@ -28,7 +28,7 @@ include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
 include_directories(Source/3rdParty/DirectXTex)
 
-
+add_subdirectory(Source/3rdParty/DirectXTex)
 
 # ---------------------------------------------------------------------------
 # Executable
@@ -101,7 +101,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         user32.lib
         shell32.lib
 )
-
 # ---------------------------------------------------------------------------
 # vcpkg dependencies
 # ---------------------------------------------------------------------------
