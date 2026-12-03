@@ -36,6 +36,8 @@ public:
     [[nodiscard]] unsigned getWindowHeight() const { return wHeight; }
     [[nodiscard]] unsigned getWindowWidth() const { return wWidth; }
     [[nodiscard]] unsigned getFrameIdx() const { return currentFrameIndex; }
+    [[nodiscard]] unsigned getLastCompletedFrame() const { return lastCompletedFrame; }
+
     [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
     void flush();
     [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const {return drawCommandQueue.Get();};

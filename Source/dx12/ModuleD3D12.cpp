@@ -1,6 +1,7 @@
 ﻿#include "Globals.h"
 #include "Application.h"
 #include "ModuleD3D12.h"
+#include "ModuleCamera.h"
 
 bool ModuleD3D12::init()
 {
@@ -176,6 +177,11 @@ void ModuleD3D12::resize()
             ok = ok && createRenderTargets();
             ok = ok && createDepthStencil();
         }
+    }
+
+    if (app->getCamera() != nullptr)
+    {
+        app->getCamera()->onResize(wWidth, wHeight);
     }
 }
 

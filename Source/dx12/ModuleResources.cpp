@@ -3,13 +3,15 @@
 
 #include "Application.h"
 #include "ModuleD3D12.h"
+#include "DirectXTex.h"
 
 bool ModuleResources::init()
 {
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     ID3D12Device4* device = d3d12->getDevice();
 
-    bool ok = SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator)));
+    bool ok = SUCCEEDED(
+        device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator)));
     ok = ok && SUCCEEDED(
         device->CreateCommandList1(0, D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&
             commandList)));
@@ -18,7 +20,7 @@ bool ModuleResources::init()
     return ok;
 }
 
-ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, size_t size, const char* name)
+ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, size_t size, const char* name) const
 {
     if (size == 0) size = sizeof(data);
     ComPtr<ID3D12Resource> buffer = createEmptyDefaultBuffer(size, name);
@@ -40,7 +42,7 @@ ComPtr<ID3D12Resource> ModuleResources::createDefaultBuffer(const void* data, si
     auto defBuff = createEmptyDefaultBuffer(size, name);
     auto uploadBuff = createEmptyUploadBuffer(size, "tmp_upload_buff");
 
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     auto queue = d3d12->getDrawCommandQueue();
 
     BYTE* pData = nullptr;
@@ -53,7 +55,7 @@ ComPtr<ID3D12Resource> ModuleResources::createDefaultBuffer(const void* data, si
 
     ID3D12CommandList* commandLists[] = {commandList.Get()};
 
-    queue->ExecuteCommandLists(UINT(std::size(commandLists)), commandLists);
+    queue->ExecuteCommandLists(std::size(commandLists), commandLists);
 
     d3d12->flush();
 
@@ -63,9 +65,9 @@ ComPtr<ID3D12Resource> ModuleResources::createDefaultBuffer(const void* data, si
     return defBuff;
 }
 
-ComPtr<ID3D12Resource> ModuleResources::createEmptyUploadBuffer(const size_t size, const char* name)
+ComPtr<ID3D12Resource> ModuleResources::createEmptyUploadBuffer(const size_t size, const char* name) const
 {
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     ID3D12Device2* device = d3d12->getDevice();
 
     ComPtr<ID3D12Resource> buffer;
@@ -83,9 +85,9 @@ ComPtr<ID3D12Resource> ModuleResources::createEmptyUploadBuffer(const size_t siz
     return buffer;
 }
 
-ComPtr<ID3D12Resource> ModuleResources::createEmptyDefaultBuffer(const size_t size, const char* name)
+ComPtr<ID3D12Resource> ModuleResources::createEmptyDefaultBuffer(const size_t size, const char* name) const
 {
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     ID3D12Device2* device = d3d12->getDevice();
 
     ComPtr<ID3D12Resource> buffer;
@@ -101,4 +103,73 @@ ComPtr<ID3D12Resource> ModuleResources::createEmptyDefaultBuffer(const size_t si
     }
 
     return buffer;
+}
+
+ScratchImage ModuleResources::loadImage(const std::filesystem::path& fp) const
+{
+    auto path = fp.c_str();
+    ScratchImage texture;
+    bool ck = SUCCEEDED(LoadFromDDSFile(path, DDS_FLAGS_NONE, nullptr, texture));
+    ck = ck || SUCCEEDED(LoadFromHDRFile(path, nullptr, texture));
+    ck = ck || SUCCEEDED(LoadFromTGAFile(path,TGA_FLAGS_NONE, nullptr, texture));
+    if (!ck) LoadFromWICFile(path, DirectX::WIC_FLAGS_NONE, nullptr, texture);
+
+    return texture;
+}
+
+
+ComPtr<ID3D12Resource> ModuleResources::loadTexture(const std::filesystem::path& fp, const char* name) const
+{
+    ScratchImage img = loadImage(fp);
+    if (img.GetImageCount() == 0) return nullptr;
+
+    return createTextureFromImage(img, name);
+}
+
+ComPtr<ID3D12Resource> ModuleResources::createTextureFromImage(const ScratchImage& img, const char* name) const
+{
+    ComPtr<ID3D12Resource> texture;
+    auto device = app->getDX12Module()->getDevice();
+    bool ck = SUCCEEDED(CreateTexture(device, img.GetMetadata(), &texture));
+    if (ck)
+    {
+        //upload texture to gpu
+        //create subresources
+        UINT64 size = GetRequiredIntermediateSize(texture.Get(), 0, static_cast<UINT>(img.GetImageCount()));
+        CD3DX12_HEAP_PROPERTIES uploadHeap(D3D12_HEAP_TYPE_UPLOAD);
+        CD3DX12_RESOURCE_DESC bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(size);
+        ComPtr<ID3D12Resource> stagingBuffer;
+        device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &bufferDesc,
+                                        D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&stagingBuffer));
+        std::vector<D3D12_SUBRESOURCE_DATA> subData;
+        ck = SUCCEEDED(PrepareUpload(device,img.GetImages(),img.GetImageCount(),img.GetMetadata(),subData));
+
+        ck && UpdateSubresources(commandList.Get(),
+                                 texture.Get(),
+                                 stagingBuffer.Get(), 0, 0,
+                                 static_cast<UINT>(img.GetImageCount()), subData.data());
+        //execute
+        if (ck)
+        {
+            CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+                texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            commandList->ResourceBarrier(1, &barrier);
+            commandList->Close();
+            ID3D12CommandList* commandLists[] = {commandList.Get()};
+            ID3D12CommandQueue* queue = app->getDX12Module()->getDrawCommandQueue();
+
+            queue->ExecuteCommandLists(std::size(commandLists), commandLists);
+
+            app->getDX12Module()->flush();
+
+            commandAllocator->Reset();
+            ck = SUCCEEDED(commandList->Reset(commandAllocator.Get(), nullptr));
+            if (name != nullptr)
+                texture->SetName(std::wstring(name, name + strlen(name)).c_str());
+
+            return ck ? texture : nullptr;
+        }
+    }
+
+    return nullptr;
 }
