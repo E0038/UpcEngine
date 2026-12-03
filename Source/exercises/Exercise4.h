@@ -3,21 +3,29 @@
 #include "Globals.h"
 #include "../dx12/debug/DebugDrawPass.h"
 #include "Module.h"
+#include "dx12/ModuleSampler.h"
+#include "dx12/ShaderTable.h"
 
 
 class Exercise4 : public Module
 {
 public:
-
+    bool createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
+    bool createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
     bool init() override;
     void render() override;
-    bool cleanUp() override;
+
 private:
-    ComPtr<ID3D12Resource>      vertexBuffer;
-    D3D12_VERTEX_BUFFER_VIEW    vertexBufferView = {};
-    ComPtr<ID3D12Resource>      bufferUploadHeap;
+    ComPtr<ID3D12Resource> vertexBuffer;
+    D3D12_VERTEX_BUFFER_VIEW vertexBufferView = {};
+    ComPtr<ID3D12Resource> dogTexture;
+    ShaderTable shaderTable;
+    ComPtr<ID3D12Resource> bufferUploadHeap;
     ComPtr<ID3D12RootSignature> rootSignature;
     ComPtr<ID3D12PipelineState> pso;
 
-    std::unique_ptr<DebugDrawPass>  debugDrawPass;
+    std::unique_ptr<DebugDrawPass> debugDrawPass;
+    bool showAxis = true;
+    bool showGrid = true;
+    int samplerType = ModuleSampler::SampleTypes::LINEAR_WRAP;
 };

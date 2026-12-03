@@ -12,7 +12,7 @@ struct Vertex
 bool Exercise2::init()
 {
     bool ok = true;
-	auto device = app->getModuleD3()->getDevice();
+	auto device = app->getDX12Module()->getDevice();
 
     Vertex vertexData[3] = {
         {-1.0f, -1.0f, 0.0f }, // 0
@@ -75,7 +75,7 @@ bool Exercise2::init()
 
 void Exercise2::render()
 {
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
@@ -105,7 +105,7 @@ void Exercise2::render()
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
     commandList->DrawInstanced(3, 1, 0, 0); // finally draw 3 vertices (draw the triangle)
 
-    app->getModuleD3()->getImGUI()->record(commandList);  // set the vertex buffer (using the vertex buffer view)
+    app->getDX12Module()->getImGUI()->record(commandList);  // set the vertex buffer (using the vertex buffer view)
 
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                                    D3D12_RESOURCE_STATE_PRESENT);

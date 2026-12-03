@@ -48,7 +48,7 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
     init_info.RTVFormat=DXGI_FORMAT_R8G8B8A8_UNORM;
     init_info.LegacySingleSrvCpuDescriptor=cpuTextHandle;
     init_info.LegacySingleSrvGpuDescriptor=gpuTextHandle;
-    init_info.CommandQueue = app->getModuleD3()->getCommandQueue();
+    init_info.CommandQueue = app->getDX12Module()->getCommandQueue();
 
     // new version way
     ImGui_ImplDX12_Init(&init_info);

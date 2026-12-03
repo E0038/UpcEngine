@@ -1,7 +1,9 @@
 #include "Globals.h"
 #include "Application.h"
+
+#include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
-#include "exercises/Exercise3.h"
+#include "dx12/ModuleShaderDescriptors.h"
 #include "exercises/Exercise4.h"
 #include "input/ModuleInput.h"
 
@@ -11,8 +13,10 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
     modules.push_back(resources = new ModuleResources());
-    // modules.push_back(new Exercise4());
-    modules.push_back(new Exercise3());
+    modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
+    modules.push_back(camera = new ModuleCamera());
+    modules.push_back(new Exercise4());
+    // modules.push_back(new Exercise3());
 
 }
 

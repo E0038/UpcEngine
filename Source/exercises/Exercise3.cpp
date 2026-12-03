@@ -3,9 +3,9 @@
 #include "Exercise3.h"
 
 #include "Application.h"
-#include "../dx12/util/ReadData.h"
+#include "dx12/util/ReadData.h"
 #include "dx12/ModuleD3D12.h"
-#include "../dx12/debug/debug_draw.hpp"
+#include "dx12/debug/debug_draw.hpp"
 
 struct Vertex
 {
@@ -14,7 +14,7 @@ struct Vertex
 bool Exercise3::init()
 {
     bool ok = true;
-	auto device = app->getModuleD3()->getDevice();
+	auto device = app->getDX12Module()->getDevice();
 
     Vertex vertexData[3] = {
         {-1.0f, -1.0f, 0.0f }, // 0
@@ -30,7 +30,7 @@ bool Exercise3::init()
 
     //root signature
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc = {};
-    CD3DX12_ROOT_PARAMETER rootParam[1];
+    CD3DX12_ROOT_PARAMETER rootParam[1]={{}};
     rootParam[0].InitAsConstants(sizeof(Matrix)/sizeof(UINT32), 0);
     rootSignatureDesc.Init(1, rootParam, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     ComPtr<ID3DBlob> blob;
@@ -77,7 +77,7 @@ bool Exercise3::init()
     }
     if (ok)
     {
-        debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getModuleD3()->getDrawCommandQueue());
+        debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getDX12Module()->getDrawCommandQueue());
     }
 
 
@@ -87,7 +87,7 @@ bool Exercise3::init()
 void Exercise3::render()
 {
 
-    ModuleD3D12* d3d12 = app->getModuleD3();
+    ModuleD3D12* d3d12 = app->getDX12Module();
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
@@ -135,7 +135,7 @@ void Exercise3::render()
     dd::axisTriad(ddConvert(aixisMat), 0.1f, 1.0f);
 
     debugDrawPass->record(commandList, width, height, view, proj);
-    app->getModuleD3()->getImGUI()->record(commandList);  // set the vertex buffer (using the vertex buffer view)
+    app->getDX12Module()->getImGUI()->record(commandList);  // set the vertex buffer (using the vertex buffer view)
 
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                                    D3D12_RESOURCE_STATE_PRESENT);

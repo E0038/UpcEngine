@@ -90,6 +90,16 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
 
         ${HLSL_SHADER_FILES}
+        Source/dx12/ModuleShaderDescriptors.cpp
+        Source/dx12/ModuleShaderDescriptors.h
+        Source/dx12/ModuleSampler.cpp
+        Source/dx12/ModuleSampler.h
+        Source/dx12/ShaderTable.cpp
+        Source/dx12/ShaderTable.h
+        Source/dx12/ModuleCamera.cpp
+        Source/dx12/ModuleCamera.h
+        Source/exercises/ExerCamera.cpp
+        Source/exercises/ExerCamera.h
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -104,6 +114,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         windowscodecs.lib
         uuid.lib
         ole32.lib
+
 )
 # ---------------------------------------------------------------------------
 # vcpkg dependencies

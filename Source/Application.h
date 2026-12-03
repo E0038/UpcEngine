@@ -9,6 +9,8 @@
 
 #include "dx12/ModuleResources.h"
 
+class ModuleCamera;
+class ModuleShaderDescriptors;
 class ModuleD3D12;
 class Module;
 
@@ -25,12 +27,14 @@ public:
     [[nodiscard]] float getFPS() const { return 1000.0f * float(MAX_FPS_TICKS) / tickSum; }
     [[nodiscard]] float getAvgElapsedMs() const { return tickSum / float(MAX_FPS_TICKS); }
     [[nodiscard]] uint64_t getElapsedMilis() const { return elapsedMilis; }
-    [[nodiscard]] ModuleD3D12* getModuleD3() const { return d3d12;}
-    [[nodiscard]] ModuleResources* getResources() const { return  resources;};
+    [[nodiscard]] ModuleD3D12* getDX12Module() const { return d3d12;}
+    [[nodiscard]] ModuleResources* getResources() const { return  resources;}
+    [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
+    [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
-    bool setPaused(bool p)
+    bool setPaused(const bool p)
     {
         paused = p;
         return paused;
@@ -44,6 +48,8 @@ private:
     std::vector<Module*> modules;
     ModuleD3D12* d3d12;
     ModuleResources* resources;
+    ModuleShaderDescriptors* shaderDescriptors;
+    ModuleCamera* camera;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;
