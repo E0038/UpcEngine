@@ -33,6 +33,7 @@ include_directories(Source/3rdParty/DirectXTex/Common)
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
+        Source/d3dx12.h
         Source/Engine.rc
         Source/Engine.cpp
         Source/Engine.h

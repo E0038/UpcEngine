@@ -1,3 +1,5 @@
+#include "Globals.h"
+
 #include "ShaderTable.h"
 #include "Application.h"
 #include "ModuleShaderDescriptors.h"

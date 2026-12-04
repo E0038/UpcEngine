@@ -1,3 +1,4 @@
+#include "Globals.h"
 #include "ModuleSampler.h"
 
 #include "Application.h"

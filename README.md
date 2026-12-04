@@ -11,14 +11,18 @@ The project is structured as follows:
 - CMakeLists.txt: Contains the build configuration for the engine
 
 ## Getting Started
-To build the engine you need to have cmake, a MSVC C++ compiler and vcpkg.
+To build you can choose 2 ways to build the multiplatform one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way it's with cmake.
 
 To get started, clone the repository and with the submodules using git:
 ````
 git clone --recurse-submodules https://github.com/E0038/UpcEngine.git
+````
+to build with cmake
+````
 vcpkg install
 cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<PATH to VCPKG>\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows
 ````
+to build with Visual Studio open the solution file located in the Sources and make sure the vcpkg integration is set correctly in manifest mode.
 
 ## Notes
 
@@ -26,6 +30,6 @@ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<PATH to V
 
 - **Keyboard**: WASD or Arrow keys to move, Shift to increase speed, Ctrl to look around. "f" to focus on the texture object 
 - **Mouse**: scroll wheel to zoom.
-- **Gamepad**: Left stick to move, right stick to look around, triggers to zoom in/out.
+- **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.
 
 

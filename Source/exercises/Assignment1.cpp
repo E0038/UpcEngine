@@ -1,5 +1,5 @@
 
-
+#include "Globals.h"
 #include "Assignment1.h"
 
 #include "Application.h"

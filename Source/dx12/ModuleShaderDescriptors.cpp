@@ -1,5 +1,4 @@
-
-
+#include "Globals.h"
 #include "ModuleShaderDescriptors.h"
 
 #include "Application.h"

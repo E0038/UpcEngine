@@ -1,3 +1,4 @@
+#include "Globals.h"
 #include "ModuleCamera.h"
 #include "Application.h"
 #include "ModuleD3D12.h"
