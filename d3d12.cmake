@@ -22,7 +22,6 @@ endif ()
 # Include paths
 # ---------------------------------------------------------------------------
 include_directories(Source)
-include_directories(Source/3rdParty/WinPixEventRunTime/Include)
 include_directories(Source/3rdParty/ImGuizmo)
 include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
@@ -98,12 +97,9 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ShaderTable.h
         Source/dx12/ModuleCamera.cpp
         Source/dx12/ModuleCamera.h
-        Source/exercises/ExerCamera.cpp
-        Source/exercises/ExerCamera.h
 )
-
+#private system requirements
 target_link_libraries(${PROJECT_NAME} PRIVATE
-        DirectXTex
         dxguid.lib
         d3d12.lib
         dxgi.lib
@@ -119,51 +115,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # ---------------------------------------------------------------------------
 # vcpkg dependencies
 # ---------------------------------------------------------------------------
+
+# I keep the lib vendored because in the vcpkg is missing some headers
+find_package(directxtex CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
+
+find_package(winpixevent CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
+
 find_package(directxmath CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectXMath)
-
-find_package(winpixevent CONFIG QUIET)
-#
-# all this winpix config is ugly and not sure it has to be this complicated but for now it works...
-if (NOT TARGET Microsoft::WinPixEventRuntime)
-    set(_pix_root "${CMAKE_CURRENT_LIST_DIR}/Source/3rdParty/WinPixEventRunTime")
-
-    if (CMAKE_SIZEOF_VOID_P EQUAL 8)
-        if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
-            set(_pix_arch ARM64)
-        else ()
-            set(_pix_arch x64)
-        endif ()
-    else ()
-        set(_pix_arch x86)
-    endif ()
-
-    set(_pix_lib "${_pix_root}/bin/${_pix_arch}/WinPixEventRuntime.lib")
-    set(_pix_dll "${_pix_root}/bin/${_pix_arch}/WinPixEventRuntime.dll")
-
-    if (EXISTS "${_pix_lib}" AND EXISTS "${_pix_dll}")
-        message(STATUS "winpixevent vcpkg port not found, using bundled WinPixEventRuntime (${_pix_arch})")
-
-        add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED)
-        set_target_properties(Microsoft::WinPixEventRuntime PROPERTIES
-                IMPORTED_LOCATION                  "${_pix_dll}"
-                IMPORTED_IMPLIB                    "${_pix_lib}"
-                # The bundled package keeps headers under Include/WinPixEventRuntime.
-                INTERFACE_INCLUDE_DIRECTORIES      "${_pix_root}/Include/WinPixEventRuntime"
-                IMPORTED_LINK_INTERFACE_LANGUAGES  "C")
-    else ()
-        message(FATAL_ERROR
-                "WinPixEventRuntime was not found.\n"
-                "Install it with vcpkg (\"vcpkg install winpixevent:x64-windows\" via the project manifest) "
-                "or restore Source/3rdParty/WinPixEventRunTime.")
-    endif ()
-
-    unset(_pix_lib)
-    unset(_pix_dll)
-    unset(_pix_arch)
-    unset(_pix_root)
-endif ()
-target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
 
 #find_package(directx-headers CONFIG REQUIRED)
 #target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)

@@ -16,7 +16,6 @@ bool ExerCamera::init()
 {
     bool ok = true;
 	auto device = app->getDX12Module()->getDevice();
-    c
 
     Vertex vertexData[3] = {
         {-1.0f, -1.0f, 0.0f }, // 0

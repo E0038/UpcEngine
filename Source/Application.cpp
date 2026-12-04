@@ -4,6 +4,7 @@
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleShaderDescriptors.h"
+#include "exercises/Exercise3.h"
 #include "exercises/Exercise4.h"
 #include "input/ModuleInput.h"
 

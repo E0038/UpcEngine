@@ -20,7 +20,7 @@
 #include "dx12/util/SimpleMath.h"
 
 #if USE_PIX
-#include "WinPixEventRuntime/pix3.h"
+#include "pix3.h"
 #endif 
 
 #include <assert.h>
