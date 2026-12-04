@@ -215,12 +215,13 @@ void Assignment1::render()
 
 void Assignment1::update()
 {
-    bool FPressed = Keyboard::Get().GetState().F;
+    bool f_pressed = Keyboard::Get().GetState().F;
 
-    if (FPressed)
+    if (f_pressed)
     {
         auto camera = app->getCamera();
-        camera->lookAt(Vector3(0, 0, 10.0f));// y 10 to no overlap nd have some prepective
+        camera->lookAt(Vector3(0, 5.0f, 5.0f));
+        //fixme: when I relse the key the came move to another position
 
     }
 

@@ -38,12 +38,13 @@ void ModuleCamera::update()
 
     elapsedTime = currentMilis - lastTime;
     lastTime = currentMilis;
+    Mouse& mouse = Mouse::Get();
+    const Mouse::State& mouseState = mouse.GetState();
 
     if (enableInput)
     {
         Keyboard& keyboard = Keyboard::Get();
         GamePad& pad = GamePad::Get();
-        Mouse& mouse = Mouse::Get();
         const Mouse::State& mouseState = mouse.GetState();
 
         const Keyboard::State& keyState = keyboard.GetState();
@@ -52,6 +53,7 @@ void ModuleCamera::update()
         const float elapsedSec = elapsedTime * 0.001f;
         const bool shiftIsPressed = keyState.LeftShift || keyState.RightShift;
         const bool ctrlIsPressed = keyState.LeftControl || keyState.RightControl;
+        const bool altIsPressed = keyState.LeftAlt || keyState.RightAlt;
         const float speedIncr = shiftIsPressed ? 2.0f : 1.0f;
 
         Vector3 translate = Vector3::Zero;
@@ -63,6 +65,11 @@ void ModuleCamera::update()
             lastMouseWheelVal = mouseState.scrollWheelValue;
             // don't use the shift speed increment the increase in scrollWheelValue should already give a speed boost
             translate.z -= MOUSE_SCROLL_SPEED * elapsedSec * diff;
+        }
+        if (altIsPressed && mouseState.leftButton)
+        {
+            rotate.x = static_cast<float>(mouseLastX - mouseState.x) * 0.002f;
+            rotate.y = static_cast<float>(mouseLastX - mouseState.x) * 0.002f;
         }
 
 
@@ -124,9 +131,8 @@ void ModuleCamera::update()
     camera = Matrix::CreateFromQuaternion(rotation);
     camera.Translation(position);
 
-
-    // dragPosX = mouseState.x;
-    // dragPosY = mouseState.y;
+    mouseLastX = mouseState.x;
+    mouseLastY = mouseState.y;
 }
 
 void ModuleCamera::lookAt(const Vector3& target)
@@ -137,7 +143,11 @@ void ModuleCamera::lookAt(const Vector3& target)
     rotation = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), XMConvertToRadians(0.0f));
 
     camera = Matrix::CreateFromQuaternion(rotation);
-    camera.Translation(position);
+    camera.Translation(target);
+    params.translation=position;
+    params.azimuthal=0.0f;
+    params.polar=0.0f;
+
     lastTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
 }
