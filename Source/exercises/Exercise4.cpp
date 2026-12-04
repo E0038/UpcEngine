@@ -181,13 +181,11 @@ void Exercise4::render()
 
         ID3D12DescriptorHeap* descriptorHeaps[] = {descriptors->getHeap().Get(), samplers->getHeap().Get()};
         commandList->SetDescriptorHeaps(2, descriptorHeaps);
-
         commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
         commandList->SetGraphicsRootDescriptorTable(1, shaderTable.getGPUHandle());
         commandList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(samplerType));
 
-        commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(DWORD32), &mvp, 0);
-        commandList->DrawInstanced(3, 1, 0, 0); // finally draw 3 vertices (draw the triangle)
+        commandList->DrawInstanced(6, 1, 0, 0);
 
         //debug draw
         if (showGrid)
