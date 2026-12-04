@@ -76,9 +76,8 @@ void ShaderTable::createTextureShaderResourceView(ID3D12Resource* resource, UINT
     {
         ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
         _ASSERTE(descriptors->isValid(handle));
-
-        app->getDX12Module()->getDevice()->CreateShaderResourceView(resource, nullptr,
-                                                                    descriptors->getCPUHandleForSlot(handle, slot));
+        auto _handle  = descriptors->getCPUHandleForSlot(handle, slot);
+        app->getDX12Module()->getDevice()->CreateShaderResourceView(resource, nullptr, _handle);
     }
 }
 

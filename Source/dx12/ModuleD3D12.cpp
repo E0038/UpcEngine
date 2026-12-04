@@ -259,7 +259,6 @@ bool ModuleD3D12::createRenderTargets()
 
 bool ModuleD3D12::createDepthStencil()
 {
-    bool ok = true;
     D3D12_CLEAR_VALUE clearValue = {
         .Format = DXGI_FORMAT_D32_FLOAT,
         .DepthStencil = {.Depth = 1.0f, .Stencil = 0}
@@ -269,7 +268,7 @@ bool ModuleD3D12::createDepthStencil()
         wWidth, wHeight, 1, 0, 1, 0,
         D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
 
-    ok = SUCCEEDED(
+    bool ok = SUCCEEDED(
         device->CreateCommittedResource(&heapProps,
             D3D12_HEAP_FLAG_NONE, &desc,D3D12_RESOURCE_STATE_DEPTH_WRITE,
             &clearValue,IID_PPV_ARGS(&depthStencilBuffer)));

@@ -10,9 +10,10 @@
 class Exercise4 : public Module
 {
 public:
-    bool createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
-    bool createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
+    bool init_createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
+    bool init_createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);
     bool init() override;
+    void ImguiOptions();
     void render() override;
 
 private:

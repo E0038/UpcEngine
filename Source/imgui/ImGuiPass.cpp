@@ -157,10 +157,11 @@ void ImGuiPass::startFrame()
 
     ImGui::NewFrame();
 
-    MainMenuUI();
-    hwInfoUI();
-    configurationUI();
-    SceneUI();
+    //todo: impl
+    // MainMenuUI();
+    // hwInfoUI();
+    // configurationUI();
+    // SceneUI();
 
     // imgui commands
     // ImGui::ShowDemoWindow();

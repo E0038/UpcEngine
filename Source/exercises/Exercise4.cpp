@@ -1,10 +1,13 @@
 #include "Exercise4.h"
 
 #include "Application.h"
+#include "dx12/ModuleCamera.h"
 #include "dx12/debug/DebugDrawPass.h"
 #include "dx12/util/ReadData.h"
 #include "dx12/ModuleD3D12.h"
+#include "dx12/ModuleResources.h"
 #include "dx12/ModuleSampler.h"
+#include "dx12/ModuleShaderDescriptors.h"
 
 struct Vertex
 {
@@ -12,7 +15,7 @@ struct Vertex
     Vector2 uv;
 };
 
-bool Exercise4::createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
+bool Exercise4::init_createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
 {
     auto device = app->getDX12Module()->getDevice();
 
@@ -38,7 +41,7 @@ bool Exercise4::createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
     return true;
 }
 
-bool Exercise4::createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
+bool Exercise4::init_createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
 {
     auto device = app->getDX12Module()->getDevice();
     D3D12_INPUT_ELEMENT_DESC layout[] = {
@@ -65,14 +68,13 @@ bool Exercise4::createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
     psoDesc.SampleMask = 0xffffffff;
     psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
     psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-    psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+    // psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
     psoDesc.NumRenderTargets = 1;
     return SUCCEEDED(device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
 }
 
 bool Exercise4::init()
 {
-    bool ok = true;
     auto device = app->getDX12Module()->getDevice();
 
     Vertex vertexData[6] =
@@ -92,13 +94,23 @@ bool Exercise4::init()
 
     //root signature
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc;
-    ok = createRootSig(psoDesc);
-
+    bool ok = init_createRootSig(psoDesc);
+    ok = ok && init_createPSOInput(psoDesc);
 
     if (ok)
     {
-        createPSOInput(psoDesc);
+        ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+
+        dogTexture = app->getResources()->loadTexture("Assets/Textures/dog.dds");
+        ok = dogTexture && dogTexture != nullptr;
+
+        if (ok)
+        {
+            shaderTable = descriptors->allocTable();
+            shaderTable.createTextureShaderResourceView(dogTexture.Get());
+        }
     }
+
     if (ok)
     {
         debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getDX12Module()->getDrawCommandQueue());
@@ -108,15 +120,28 @@ bool Exercise4::init()
     return ok;
 }
 
-void Exercise4::render()
+void Exercise4::ImguiOptions()
 {
+    ImGui::SetNextWindowSize(ImVec2(250, 150), ImGuiCond_FirstUseEver);
     ImGui::Begin("Texture Options");
     ImGui::Checkbox("Show grid", &showGrid);
     ImGui::Checkbox("Show axis", &showAxis);
-    ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp", ModuleSampler::SampleTypes::MAX_SAMPLERS);
+    ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp\0Linear/Mirror\0Linear/Border",
+                 ModuleSampler::SampleTypes::MAX_SAMPLERS);
     ImGui::End();
+}
 
-    ModuleD3D12* d3d12 = app->getDX12Module();
+void Exercise4::render()
+{
+    ImguiOptions();
+
+
+    auto d3d12 = app->getDX12Module();
+    auto descriptors = app->getShaderDescriptors();
+    auto camera = app->getCamera();
+    auto samplers = app->getSamplers();
+
+
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
@@ -130,10 +155,8 @@ void Exercise4::render()
         const LONG height = static_cast<LONG>(d3d12->getWindowHeight());
 
         Matrix model = Matrix::Identity;
-        Matrix view = Matrix::CreateLookAt(Vector3(0.0f, 10.0f, 10.0f), Vector3::Zero, Vector3::Up);
-        float aspect = static_cast<float>(width) / static_cast<float>(height);
-        float fov = XM_PIDIV4; // PI/4
-        Matrix proj = Matrix::CreatePerspectiveFieldOfView(fov, aspect, 0.1f, 1000.0f);
+        Matrix view = camera->getViewMatrix();
+        Matrix proj = camera->getPerspectiveProjection();
         Matrix mvp = model * view * proj; // no transpose since I'm using row major
 
 
@@ -151,11 +174,18 @@ void Exercise4::render()
         commandList->RSSetViewports(1, &viewport);
         commandList->RSSetScissorRects(1, &scissor);
         commandList->OMSetRenderTargets(1, &rt, false, &ds);
-
         commandList->ClearRenderTargetView(rt, clearColor, 0, nullptr);
         commandList->SetGraphicsRootSignature(rootSignature.Get());
         commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST); // set the primitive topology
         commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+
+        ID3D12DescriptorHeap* descriptorHeaps[] = {descriptors->getHeap().Get(), samplers->getHeap().Get()};
+        commandList->SetDescriptorHeaps(2, descriptorHeaps);
+
+        commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
+        commandList->SetGraphicsRootDescriptorTable(1, shaderTable.getGPUHandle());
+        commandList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(samplerType));
+
         commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(DWORD32), &mvp, 0);
         commandList->DrawInstanced(3, 1, 0, 0); // finally draw 3 vertices (draw the triangle)
 

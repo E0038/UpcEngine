@@ -20,23 +20,67 @@ bool ModuleSampler::init()
 void ModuleSampler::CreateDefaultSamplers(ID3D12Device* device) const
 {
     D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = samplerHeap->GetCPUDescriptorHandleForHeapStart();
-    D3D12_SAMPLER_DESC samplers[] = {
+    const D3D12_SAMPLER_DESC samplers[] = {
         {
-            // 1. Linear wrap
-            .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
-            .AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP, .AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
-            .AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
-            .MipLODBias = 0.0f, // MipLODBias
-            .MaxAnisotropy = 1, // MaxAnisotropy
-            .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS, // ignored for non-comparison filters
-            .BorderColor = {0, 0, 0, 0}, // BorderColor (unused)
-            .MinLOD = 0.0f, .MaxLOD = D3D12_FLOAT32_MAX // MinLOD, MaxLOD
+            D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            0.0f, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
         },
-        // 2. Point clamp ...
+
+        {
+            D3D12_FILTER_MIN_MAG_MIP_POINT,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+            0, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
+        },
+
+        {
+            D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            0, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
+        },
+
+        {
+            D3D12_FILTER_MIN_MAG_MIP_POINT,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+            0, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
+        },
+        {
+            D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+            D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+            D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+            D3D12_TEXTURE_ADDRESS_MODE_BORDER,
+            0.0f, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
+        },
+        {
+            D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+            D3D12_TEXTURE_ADDRESS_MODE_MIRROR,
+            D3D12_TEXTURE_ADDRESS_MODE_MIRROR,
+            D3D12_TEXTURE_ADDRESS_MODE_MIRROR,
+            0.0f, 16, D3D12_COMPARISON_FUNC_NONE,
+            {0.0f, 0.0f, 0.0f, 0.0f},
+            0.0f, D3D12_FLOAT32_MAX
+        },
     };
-    for (auto& sampler : samplers)
+    for (int i = 0; i < SampleTypes::MAX_SAMPLERS; ++i)
     {
-        device->CreateSampler(&sampler, cpuHandle);
-        cpuHandle.ptr += samplerDescriptorSize; // next slot
+        device->CreateSampler(&samplers[i], CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, i, samplerDescriptorSize));
     }
 }

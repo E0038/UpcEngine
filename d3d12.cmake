@@ -76,8 +76,18 @@ add_executable(${PROJECT_NAME} WIN32
         Source/exercises/Exercise2.h
         Source/exercises/Exercise3.cpp
         Source/exercises/Exercise3.h
+
         Source/exercises/Exercise4.cpp
         Source/exercises/Exercise4.h
+        Source/dx12/ModuleShaderDescriptors.cpp
+        Source/dx12/ModuleShaderDescriptors.h
+        Source/dx12/ModuleSampler.cpp
+        Source/dx12/ModuleSampler.h
+        Source/dx12/ShaderTable.cpp
+        Source/dx12/ShaderTable.h
+        Source/dx12/ModuleCamera.cpp
+        Source/dx12/ModuleCamera.h
+
         Source/Application.h
         Source/Application.cpp
         #compile imgui backend
@@ -89,14 +99,6 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
 
         ${HLSL_SHADER_FILES}
-        Source/dx12/ModuleShaderDescriptors.cpp
-        Source/dx12/ModuleShaderDescriptors.h
-        Source/dx12/ModuleSampler.cpp
-        Source/dx12/ModuleSampler.h
-        Source/dx12/ShaderTable.cpp
-        Source/dx12/ShaderTable.h
-        Source/dx12/ModuleCamera.cpp
-        Source/dx12/ModuleCamera.h
 )
 #private system requirements
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -117,14 +119,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # ---------------------------------------------------------------------------
 
 # I keep the lib vendored because in the vcpkg is missing some headers
-find_package(directxtex CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
+#find_package(directxtex CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} PUBLIC DirectXTex)
 
 find_package(winpixevent CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
+target_link_libraries(${PROJECT_NAME} PUBLIC Microsoft::WinPixEventRuntime)
 
 find_package(directxmath CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectXMath)
+target_link_libraries(${PROJECT_NAME} PUBLIC Microsoft::DirectXMath)
 
 #find_package(directx-headers CONFIG REQUIRED)
 #target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)

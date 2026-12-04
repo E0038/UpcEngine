@@ -7,8 +7,9 @@
 #include <chrono>
 #include <unordered_map>
 
-#include "dx12/ModuleResources.h"
 
+class ModuleSampler;
+class ModuleResources;
 class ModuleCamera;
 class ModuleShaderDescriptors;
 class ModuleD3D12;
@@ -31,6 +32,7 @@ public:
     [[nodiscard]] ModuleResources* getResources() const { return  resources;}
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
+    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;};
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
@@ -39,6 +41,7 @@ public:
         paused = p;
         return paused;
     }
+
 
 private:
     enum { MAX_FPS_TICKS = 30 };
@@ -50,6 +53,7 @@ private:
     ModuleResources* resources;
     ModuleShaderDescriptors* shaderDescriptors;
     ModuleCamera* camera;
+    ModuleSampler* samplers;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;

@@ -5,6 +5,7 @@
 #include "Application.h"
 #include "dx12/util/ReadData.h"
 #include "dx12/ModuleD3D12.h"
+#include "dx12/ModuleResources.h"
 #include "dx12/debug/debug_draw.hpp"
 
 struct Vertex

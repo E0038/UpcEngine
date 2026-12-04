@@ -4,8 +4,6 @@
 
 class ShaderTable
 {
-    unsigned int  handle = 0;
-    unsigned int* refCount = nullptr;
 
 public:
 
@@ -36,5 +34,9 @@ public:
 private:
     void release();
     void addRef();
+
+    unsigned int  handle = 0;
+    unsigned int* refCount = nullptr;
+
 };
 

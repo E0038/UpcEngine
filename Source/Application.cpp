@@ -3,6 +3,7 @@
 
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
+#include "dx12/ModuleResources.h"
 #include "dx12/ModuleShaderDescriptors.h"
 #include "exercises/Exercise3.h"
 #include "exercises/Exercise4.h"
@@ -16,6 +17,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(resources = new ModuleResources());
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(camera = new ModuleCamera());
+    modules.push_back(samplers = new ModuleSampler());
     modules.push_back(new Exercise4());
     // modules.push_back(new Exercise3());
 

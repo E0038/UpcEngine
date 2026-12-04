@@ -6,12 +6,29 @@
 
 bool ModuleShaderDescriptors::init()
 {
-    return Module::init();
+    auto d3d12 = app->getDX12Module();
+    auto device = d3d12->getDevice();
+
+    D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+    heapDesc.NumDescriptors = NUM_DESCRIPTORS * DESCRIPTORS_PER_TABLE;
+    heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+    heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+
+    device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&samplerHeap));
+
+    samplerHeap->SetName(L"Shader Descriptors Heap");
+
+    descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+    gpuHandleStart = samplerHeap->GetGPUDescriptorHandleForHeapStart();
+    cpuHandleStart = samplerHeap->GetCPUDescriptorHandleForHeapStart();
+
+    return true;
 }
 
-bool ModuleShaderDescriptors::cleanUp()
+void ModuleShaderDescriptors::preRender()
 {
-    return Module::cleanUp();
+    collectGarbage();
 }
 
 ShaderTable ModuleShaderDescriptors::allocTable()

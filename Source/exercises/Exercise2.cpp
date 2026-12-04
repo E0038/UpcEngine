@@ -3,6 +3,7 @@
 
 #include "Application.h"
 #include "../dx12/util/ReadData.h"
+#include "dx12/ModuleResources.h"
 
 struct Vertex
 {

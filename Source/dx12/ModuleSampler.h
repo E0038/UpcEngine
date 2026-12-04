@@ -12,6 +12,8 @@ public:
         POINT_WRAP,
         LINEAR_CLAMP,
         POINT_CLAMP,
+        LINEAR_BORDER,
+        LINEAR_MIRROR,
         MAX_SAMPLERS
     };
     bool init() override;
@@ -28,6 +30,7 @@ public:
         return CD3DX12_GPU_DESCRIPTOR_HANDLE(samplerHeap->GetGPUDescriptorHandleForHeapStart(), index,
                                              samplerDescriptorSize);
     }
+    [[nodiscard]] ComPtr<ID3D12DescriptorHeap> getHeap() const { return samplerHeap;}
 
 private :
     ComPtr<ID3D12DescriptorHeap> samplerHeap;
