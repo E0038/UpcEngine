@@ -37,6 +37,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_ LPWSTR    lpCmdLine,
                      _In_ int       nCmdShow)
 {
+#ifdef USE_PIX
+    HMODULE gpuCapturer = PIXLoadLatestWinPixGpuCapturerLibrary();
+    if (gpuCapturer == nullptr)
+    {
+        return static_cast<int>(GetLastError());
+    }
+#endif
     UNREFERENCED_PARAMETER(hPrevInstance);
     UNREFERENCED_PARAMETER(lpCmdLine);
 
