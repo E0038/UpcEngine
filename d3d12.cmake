@@ -70,15 +70,19 @@ add_executable(${PROJECT_NAME} WIN32
         Source/imgui/ImGuiPass.cpp
         Source/imgui/ImGuiPass.h
 
-        Source/exercises/Exercise1.cpp
-        Source/exercises/Exercise1.h
-        Source/exercises/Exercise2.cpp
-        Source/exercises/Exercise2.h
-        Source/exercises/Exercise3.cpp
-        Source/exercises/Exercise3.h
+#        We don't need to compile the exercise for the relese this might reduce some size
+#        Source/exercises/Exercise1.cpp
+#        Source/exercises/Exercise1.h
+#        Source/exercises/Exercise2.cpp
+#        Source/exercises/Exercise2.h
+#        Source/exercises/Exercise3.cpp
+#        Source/exercises/Exercise3.h
+#        Source/exercises/Exercise4.cpp
+#        Source/exercises/Exercise4.h
 
-        Source/exercises/Exercise4.cpp
-        Source/exercises/Exercise4.h
+        Source/exercises/Assignment1.cpp
+        Source/exercises/Assignment1.h
+
         Source/dx12/ModuleShaderDescriptors.cpp
         Source/dx12/ModuleShaderDescriptors.h
         Source/dx12/ModuleSampler.cpp
@@ -97,7 +101,6 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
-
         ${HLSL_SHADER_FILES}
 )
 #private system requirements
@@ -118,7 +121,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # vcpkg dependencies
 # ---------------------------------------------------------------------------
 
-# I keep the lib vendored because in the vcpkg is missing some headers
+# I still keep the lib vendored because in the vcpkg is missing some headers, I might move it outside when I have more time to fix it.
 #find_package(directxtex CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PUBLIC DirectXTex)
 

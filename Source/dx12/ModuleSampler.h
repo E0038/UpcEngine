@@ -12,8 +12,6 @@ public:
         POINT_WRAP,
         LINEAR_CLAMP,
         POINT_CLAMP,
-        LINEAR_BORDER,
-        LINEAR_MIRROR,
         MAX_SAMPLERS
     };
     bool init() override;

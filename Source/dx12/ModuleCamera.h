@@ -11,7 +11,8 @@ public:
     static constexpr float ROTATION_SPEED = 25.0f;
     static constexpr float TRANSLATION_SPEED = 2.5f;
     static constexpr float GAMEPAD_TRIGGER_SPEED = 0.25f;
-    static constexpr float KEYBOARD_SPEED = 0.45f;
+    static constexpr float KEYBOARD_SPEED = 0.65f;
+    static constexpr float MOUSE_SCROLL_SPEED = 0.25f;
 
     bool init() override;
     void update() override;
@@ -52,6 +53,7 @@ private:
     uint64_t lastTime = 0;
     uint64_t elapsedTime = 0;
     bool enableInput = true;
+    int lastMouseWheelVal = 0;
 
     struct Params
     {

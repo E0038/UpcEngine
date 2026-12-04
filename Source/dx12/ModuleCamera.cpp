@@ -48,10 +48,22 @@ void ModuleCamera::update()
         const Keyboard::State& keyState = keyboard.GetState();
         GamePad::State padState = pad.GetState(0);
 
-        float elapsedSec = elapsedTime * 0.001f;
+        const float elapsedSec = elapsedTime * 0.001f;
+        const bool shiftIsPressed = keyState.LeftShift || keyState.RightShift;
+        const bool ctrlIsPressed = keyState.LeftControl || keyState.RightControl;
+        const float speedIncr = shiftIsPressed ? 2.0f : 1.0f;
 
         Vector3 translate = Vector3::Zero;
         Vector2 rotate = Vector2::Zero;
+
+        if (mouseState.scrollWheelValue != lastMouseWheelVal)
+        {
+            const auto diff =  static_cast<float>(mouseState.scrollWheelValue - lastMouseWheelVal);
+            lastMouseWheelVal = mouseState.scrollWheelValue;
+            // don't use the shift speed increment the increase in scrollWheelValue should already give a speed boost
+            translate.z -= MOUSE_SCROLL_SPEED * elapsedSec * diff;
+        }
+
 
         // Check game pad
         if (padState.IsConnected())
@@ -72,33 +84,22 @@ void ModuleCamera::update()
             }
         }
 
-        // if (mouseState.leftButton)
-        // {
-        //     rotate.x = float(dragPosX - mouseState.x) * 0.005f;
-        //     rotate.y = float(dragPosY - mouseState.y) * 0.005f;
-        // }
-
-        if (keyState.W || keyState.Up) translate.z -= KEYBOARD_SPEED * elapsedSec;
-        if (keyState.S || keyState.Down) translate.z += KEYBOARD_SPEED * elapsedSec;
-        if (keyState.A || keyState.Left) translate.x -= KEYBOARD_SPEED * elapsedSec;
-        if (keyState.D || keyState.Right) translate.x += KEYBOARD_SPEED * elapsedSec;
-
-        if (keyState.LeftShift || keyState.RightShift)
+        if (ctrlIsPressed)
         {
-            if (keyState.Q) translate.z += KEYBOARD_SPEED * elapsedSec;
-            if (keyState.E) translate.z -= KEYBOARD_SPEED * elapsedSec;
-        }
-        else if (keyState.LeftControl || keyState.RightControl)
+            if (keyState.W || keyState.Up) rotate.y += KEYBOARD_SPEED* speedIncr * elapsedSec;
+            if (keyState.S || keyState.Down) rotate.y -= KEYBOARD_SPEED * speedIncr * elapsedSec;
+            if (keyState.A || keyState.Left) rotate.x += KEYBOARD_SPEED* speedIncr * elapsedSec;
+            if (keyState.D || keyState.Right) rotate.x -= KEYBOARD_SPEED * speedIncr* elapsedSec;
+        }else
         {
-            if (keyState.Q) translate.x += KEYBOARD_SPEED * elapsedSec;
-            if (keyState.E) translate.x -= KEYBOARD_SPEED * elapsedSec;
-        }
-        else
-        {
-            if (keyState.Q) translate.y += KEYBOARD_SPEED * elapsedSec;
-            if (keyState.E) translate.y -= KEYBOARD_SPEED * elapsedSec;
+            if (keyState.W || keyState.Up) translate.z -= KEYBOARD_SPEED* speedIncr * elapsedSec;
+            if (keyState.S || keyState.Down) translate.z += KEYBOARD_SPEED * speedIncr* elapsedSec;
+            if (keyState.A || keyState.Left) translate.x -= KEYBOARD_SPEED* speedIncr * elapsedSec;
+            if (keyState.D || keyState.Right) translate.x += KEYBOARD_SPEED * speedIncr* elapsedSec;
         }
 
+        if (keyState.Q) translate.y += KEYBOARD_SPEED * speedIncr * elapsedSec;
+        if (keyState.E) translate.y -= KEYBOARD_SPEED * speedIncr * elapsedSec;
 
         Vector3 localDir = Vector3::Transform(translate, rotation);
         params.translation += localDir * TRANSLATION_SPEED;
@@ -129,7 +130,15 @@ void ModuleCamera::update()
 
 void ModuleCamera::lookAt(const Vector3& target)
 {
-    //todo impl
+    position = target;
+    viewMatrix = Matrix::CreateLookAt(position, Vector3::Zero, Vector3::Up);
+    //reset rotations
+    rotation = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), XMConvertToRadians(0.0f));
+
+    camera = Matrix::CreateFromQuaternion(rotation);
+    camera.Translation(position);
+    lastTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
 }
 
 void ModuleCamera::onResize(unsigned _width, unsigned _height)
