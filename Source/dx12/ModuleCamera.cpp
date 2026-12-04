@@ -1,13 +1,130 @@
 #include "ModuleCamera.h"
 #include "Application.h"
 #include "ModuleD3D12.h"
+#include "input/GamePad.h"
+#include "input/Keyboard.h"
+#include "input/Mouse.h"
 
 bool ModuleCamera::init()
 {
-    viewMatrix = Matrix::CreateLookAt(Vector3(0.0f, 10.0f, 10.0f), Vector3::Zero, Vector3::Up);
     aspectRatio = static_cast<float>(app->getDX12Module()->getWindowWidth()) / static_cast<float>(app->getDX12Module()->
         getWindowHeight());
+
+    position = Vector3(0.0f, 10.0f, 10.0f);
+    rotation = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), XMConvertToRadians(0.0f));
+
+    camera = Matrix::CreateFromQuaternion(rotation);
+    camera.Translation(position);
+
+    Quaternion invRot;
+    rotation.Inverse(invRot);
+
+    viewMatrix = Matrix::CreateFromQuaternion(invRot);
+    viewMatrix.Translation(-position);
+
+    viewMatrix = Matrix::CreateLookAt(position, Vector3::Zero, Vector3::Up);
+
+    lastTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+
     return true;
+}
+
+void ModuleCamera::update()
+{
+    UINT64 currentMilis = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+
+    elapsedTime = currentMilis - lastTime;
+    lastTime = currentMilis;
+
+    if (enableInput)
+    {
+        Keyboard& keyboard = Keyboard::Get();
+        GamePad& pad = GamePad::Get();
+        Mouse& mouse = Mouse::Get();
+        const Mouse::State& mouseState = mouse.GetState();
+
+        const Keyboard::State& keyState = keyboard.GetState();
+        GamePad::State padState = pad.GetState(0);
+
+        float elapsedSec = elapsedTime * 0.001f;
+
+        Vector3 translate = Vector3::Zero;
+        Vector2 rotate = Vector2::Zero;
+
+        // Check game pad
+        if (padState.IsConnected())
+        {
+            rotate.x = -padState.thumbSticks.rightX * elapsedSec;
+            rotate.y = -padState.thumbSticks.rightY * elapsedSec;
+
+            translate.x = padState.thumbSticks.leftX * elapsedSec;
+            translate.z = -padState.thumbSticks.leftY * elapsedSec;
+
+            if (padState.IsLeftTriggerPressed())
+            {
+                translate.y = GAMEPAD_TRIGGER_SPEED * elapsedSec;
+            }
+            else if (padState.IsRightTriggerPressed())
+            {
+                translate.y -= GAMEPAD_TRIGGER_SPEED * elapsedSec;
+            }
+        }
+
+        // if (mouseState.leftButton)
+        // {
+        //     rotate.x = float(dragPosX - mouseState.x) * 0.005f;
+        //     rotate.y = float(dragPosY - mouseState.y) * 0.005f;
+        // }
+
+        if (keyState.W || keyState.Up) translate.z -= KEYBOARD_SPEED * elapsedSec;
+        if (keyState.S || keyState.Down) translate.z += KEYBOARD_SPEED * elapsedSec;
+        if (keyState.A || keyState.Left) translate.x -= KEYBOARD_SPEED * elapsedSec;
+        if (keyState.D || keyState.Right) translate.x += KEYBOARD_SPEED * elapsedSec;
+
+        if (keyState.LeftShift || keyState.RightShift)
+        {
+            if (keyState.Q) translate.z += KEYBOARD_SPEED * elapsedSec;
+            if (keyState.E) translate.z -= KEYBOARD_SPEED * elapsedSec;
+        }
+        else if (keyState.LeftControl || keyState.RightControl)
+        {
+            if (keyState.Q) translate.x += KEYBOARD_SPEED * elapsedSec;
+            if (keyState.E) translate.x -= KEYBOARD_SPEED * elapsedSec;
+        }
+        else
+        {
+            if (keyState.Q) translate.y += KEYBOARD_SPEED * elapsedSec;
+            if (keyState.E) translate.y -= KEYBOARD_SPEED * elapsedSec;
+        }
+
+
+        Vector3 localDir = Vector3::Transform(translate, rotation);
+        params.translation += localDir * TRANSLATION_SPEED;
+        params.polar += XMConvertToRadians(ROTATION_SPEED * rotate.x);
+        params.azimuthal += XMConvertToRadians(ROTATION_SPEED * rotate.y);
+    }
+
+    // Updates camera view
+
+    Quaternion rotation_polar = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), params.polar);
+    Quaternion rotation_azimuthal = Quaternion::CreateFromAxisAngle(Vector3(1.0f, 0.0f, 0.0f), params.azimuthal);
+    rotation = rotation_azimuthal * rotation_polar;
+    position = params.translation;
+
+    Quaternion invRot;
+    rotation.Inverse(invRot);
+
+    viewMatrix = Matrix::CreateFromQuaternion(invRot);
+    viewMatrix.Translation(Vector3::Transform(-position, invRot));
+
+    camera = Matrix::CreateFromQuaternion(rotation);
+    camera.Translation(position);
+
+
+    // dragPosX = mouseState.x;
+    // dragPosY = mouseState.y;
 }
 
 void ModuleCamera::lookAt(const Vector3& target)
@@ -20,7 +137,6 @@ void ModuleCamera::onResize(unsigned _width, unsigned _height)
     width = _width;
     height = _height;
 
-    //todo calc aspect ratio
     aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 }
 
