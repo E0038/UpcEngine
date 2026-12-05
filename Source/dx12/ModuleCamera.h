@@ -46,8 +46,8 @@ private:
     Quaternion rotation;
     float nearPlane = MIN_NEAR_PLANE;
     float farPlane = MAX_FAR_PLANE;
-    int mouseLastX = 0.0f;
-    int mouseLastY = 0.0f;
+    int mouseLastX = 0;
+    int mouseLastY = 0;
     float fov = XM_PIDIV4;
     float aspectRatio = 0;
     unsigned width = 0;

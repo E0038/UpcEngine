@@ -49,7 +49,7 @@ void ShaderTable::release()
     }
 }
 
-void ShaderTable::createConstantBufferView(ID3D12Resource* resource, UINT8 slot)
+void ShaderTable::createConstantBufferView(ID3D12Resource* resource, UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 
@@ -70,7 +70,7 @@ void ShaderTable::createConstantBufferView(ID3D12Resource* resource, UINT8 slot)
     app->getDX12Module()->getDevice()->CreateConstantBufferView(&viewDesc, descriptors->getCPUHandleForSlot(handle, slot));
 }
 
-void ShaderTable::createTextureShaderResourceView(ID3D12Resource* resource, UINT8 slot)
+void ShaderTable::createTextureShaderResourceView(ID3D12Resource* resource, const UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 
@@ -83,7 +83,7 @@ void ShaderTable::createTextureShaderResourceView(ID3D12Resource* resource, UINT
     }
 }
 
-void ShaderTable::createTextureUnorderedAccessView(ID3D12Resource* resource, UINT8 slot)
+void ShaderTable::createTextureUnorderedAccessView(ID3D12Resource* resource, UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 
@@ -97,7 +97,7 @@ void ShaderTable::createTextureUnorderedAccessView(ID3D12Resource* resource, UIN
     }
 }
 
-void ShaderTable::createTexture2D_ShaderResourceView(ID3D12Resource* resource, DXGI_FORMAT format, UINT8 slot)
+void ShaderTable::createTexture2D_ShaderResourceView(ID3D12Resource* resource, DXGI_FORMAT format, UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 
@@ -125,7 +125,7 @@ void ShaderTable::createTexture2D_ShaderResourceView(ID3D12Resource* resource, D
 }
 
 void ShaderTable::createTexture2D_ShaderResourceView(ID3D12Resource* resource, UINT arraySlice, UINT mipSlice,
-                                                     UINT8 slot)
+                                                     UINT8 slot) const
 {
     if (resource)
     {
@@ -150,7 +150,7 @@ void ShaderTable::createTexture2D_ShaderResourceView(ID3D12Resource* resource, U
     }
 }
 
-void ShaderTable::createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot)
+void ShaderTable::createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 
@@ -172,7 +172,7 @@ void ShaderTable::createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot)
     }
 }
 
-void ShaderTable::createNullTexture2DSRV(UINT8 slot)
+void ShaderTable::createNullTexture2D_SRV(UINT8 slot) const
 {
     _ASSERTE(slot < ModuleShaderDescriptors::DESCRIPTORS_PER_TABLE);
 

@@ -19,6 +19,7 @@ private:
     ComPtr<ID3D12Resource> vertexBuffer;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView = {};
     ComPtr<ID3D12Resource> dogTexture;
+    ComPtr<ID3D12Resource> otherTexture;
     ShaderTable shaderTable;
     ComPtr<ID3D12Resource> bufferUploadHeap;
     ComPtr<ID3D12RootSignature> rootSignature;
@@ -28,5 +29,6 @@ private:
     bool showAxis = true;
     bool showGrid = true;
     int samplerType = ModuleSampler::SampleTypes::LINEAR_WRAP;
+    int selectedTexture = 0;
 };
 

@@ -18,13 +18,13 @@ public:
 
     operator bool() const;
 
-    void createConstantBufferView(ID3D12Resource* resource, UINT8 slot = 0);
-    void createTextureShaderResourceView(ID3D12Resource* resource, UINT8 slot = 0);
-    void createTextureUnorderedAccessView(ID3D12Resource* resource, UINT8 slot = 0);
-    void createTexture2D_ShaderResourceView(ID3D12Resource* resource, DXGI_FORMAT format, UINT8 slot = 0);
-    void createTexture2D_ShaderResourceView(ID3D12Resource* resource, UINT arraySlice, UINT mipSlice, UINT8 slot = 0);
-    void createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot = 0);
-    void createNullTexture2DSRV(UINT8 slot = 0);
+    void createConstantBufferView(ID3D12Resource* resource, UINT8 slot = 0) const;
+    void createTextureShaderResourceView(ID3D12Resource* resource, UINT8 slot = 0) const;
+    void createTextureUnorderedAccessView(ID3D12Resource* resource, UINT8 slot = 0) const;
+    void createTexture2D_ShaderResourceView(ID3D12Resource* resource, DXGI_FORMAT format, UINT8 slot = 0) const;
+    void createTexture2D_ShaderResourceView(ID3D12Resource* resource, UINT arraySlice, UINT mipSlice, UINT8 slot = 0) const;
+    void createCubeTextureSRV(ID3D12Resource* resource, UINT8 slot = 0) const;
+    void createNullTexture2D_SRV(UINT8 slot = 0) const;
 
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE getGPUHandle(UINT8 slot = 0) const;
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getCPUHandle(UINT8 slot = 0) const;

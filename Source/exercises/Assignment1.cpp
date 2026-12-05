@@ -105,12 +105,14 @@ bool Assignment1::init()
         ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
 
         dogTexture = app->getResources()->loadTexture("Assets/Textures/dog.dds");
+        otherTexture = app->getResources()->loadTexture("Assets/Textures/wood_nomaps.jpg");
         ok = dogTexture && dogTexture != nullptr;
 
         if (ok)
         {
             shaderTable = descriptors->allocTable();
-            shaderTable.createTextureShaderResourceView(dogTexture.Get());
+            shaderTable.createTextureShaderResourceView(dogTexture.Get(),0);
+            shaderTable.createTextureShaderResourceView(otherTexture.Get(),1);
         }
     }
 
@@ -129,8 +131,9 @@ void Assignment1::ImguiOptions()
     ImGui::Begin("Texture Options");
     ImGui::Checkbox("Show grid", &showGrid);
     ImGui::Checkbox("Show axis", &showAxis);
-    ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp\0Linear/Mirror\0Linear/Border",
+    ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp\0",
                  ModuleSampler::SampleTypes::MAX_SAMPLERS);
+    ImGui::Combo("Texture", &selectedTexture, "Dog\0Wood(no mipmaps)\0",2);
     ImGui::End();
 }
 
@@ -183,7 +186,7 @@ void Assignment1::render()
         ID3D12DescriptorHeap* descriptorHeaps[] = {descriptors->getHeap().Get(), samplers->getHeap().Get()};
         commandList->SetDescriptorHeaps(2, descriptorHeaps);
         commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
-        commandList->SetGraphicsRootDescriptorTable(1, shaderTable.getGPUHandle());
+        commandList->SetGraphicsRootDescriptorTable(1, shaderTable.getGPUHandle(selectedTexture));
         commandList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(samplerType));
 
         commandList->DrawInstanced(6, 1, 0, 0);
@@ -221,7 +224,7 @@ void Assignment1::update()
     {
         auto camera = app->getCamera();
         camera->lookAt(Vector3(0, 5.0f, 5.0f));
-        //fixme: when I relse the key the came move to another position
+        //fixme: when I release the key the came move to another position
 
     }
 
