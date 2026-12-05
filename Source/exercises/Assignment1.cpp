@@ -223,9 +223,7 @@ void Assignment1::update()
     if (f_pressed)
     {
         auto camera = app->getCamera();
-        camera->lookAt(Vector3(0, 5.0f, 5.0f));
-        //fixme: when I release the key the came move to another position
-
+        camera->moveAt(Vector3(0, 5.0f, 5.0f));
     }
 
 }

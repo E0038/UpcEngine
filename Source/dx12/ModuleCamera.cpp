@@ -61,7 +61,7 @@ void ModuleCamera::update()
 
         if (mouseState.scrollWheelValue != lastMouseWheelVal)
         {
-            const auto diff =  static_cast<float>(mouseState.scrollWheelValue - lastMouseWheelVal);
+            const auto diff = static_cast<float>(mouseState.scrollWheelValue - lastMouseWheelVal);
             lastMouseWheelVal = mouseState.scrollWheelValue;
             // don't use the shift speed increment the increase in scrollWheelValue should already give a speed boost
             translate.z -= MOUSE_SCROLL_SPEED * elapsedSec * diff;
@@ -69,7 +69,7 @@ void ModuleCamera::update()
         if (altIsPressed && mouseState.leftButton)
         {
             rotate.x = static_cast<float>(mouseLastX - mouseState.x) * 0.002f;
-            rotate.y = static_cast<float>(mouseLastX - mouseState.x) * 0.002f;
+            rotate.y = static_cast<float>(mouseLastY - mouseState.y) * 0.002f;
         }
 
 
@@ -94,16 +94,17 @@ void ModuleCamera::update()
 
         if (ctrlIsPressed)
         {
-            if (keyState.W || keyState.Up) rotate.y += KEYBOARD_SPEED* speedIncr * elapsedSec;
+            if (keyState.W || keyState.Up) rotate.y += KEYBOARD_SPEED * speedIncr * elapsedSec;
             if (keyState.S || keyState.Down) rotate.y -= KEYBOARD_SPEED * speedIncr * elapsedSec;
-            if (keyState.A || keyState.Left) rotate.x += KEYBOARD_SPEED* speedIncr * elapsedSec;
-            if (keyState.D || keyState.Right) rotate.x -= KEYBOARD_SPEED * speedIncr* elapsedSec;
-        }else
+            if (keyState.A || keyState.Left) rotate.x += KEYBOARD_SPEED * speedIncr * elapsedSec;
+            if (keyState.D || keyState.Right) rotate.x -= KEYBOARD_SPEED * speedIncr * elapsedSec;
+        }
+        else
         {
-            if (keyState.W || keyState.Up) translate.z -= KEYBOARD_SPEED* speedIncr * elapsedSec;
-            if (keyState.S || keyState.Down) translate.z += KEYBOARD_SPEED * speedIncr* elapsedSec;
-            if (keyState.A || keyState.Left) translate.x -= KEYBOARD_SPEED* speedIncr * elapsedSec;
-            if (keyState.D || keyState.Right) translate.x += KEYBOARD_SPEED * speedIncr* elapsedSec;
+            if (keyState.W || keyState.Up) translate.z -= KEYBOARD_SPEED * speedIncr * elapsedSec;
+            if (keyState.S || keyState.Down) translate.z += KEYBOARD_SPEED * speedIncr * elapsedSec;
+            if (keyState.A || keyState.Left) translate.x -= KEYBOARD_SPEED * speedIncr * elapsedSec;
+            if (keyState.D || keyState.Right) translate.x += KEYBOARD_SPEED * speedIncr * elapsedSec;
         }
 
         if (keyState.Q) translate.y += KEYBOARD_SPEED * speedIncr * elapsedSec;
@@ -117,39 +118,34 @@ void ModuleCamera::update()
 
     // Updates camera view
 
-    Quaternion rotation_polar = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), params.polar);
-    Quaternion rotation_azimuthal = Quaternion::CreateFromAxisAngle(Vector3(1.0f, 0.0f, 0.0f), params.azimuthal);
-    rotation = rotation_azimuthal * rotation_polar;
-    position = params.translation;
-
-    Quaternion invRot;
-    rotation.Inverse(invRot);
-
-    viewMatrix = Matrix::CreateFromQuaternion(invRot);
-    viewMatrix.Translation(Vector3::Transform(-position, invRot));
-
-    camera = Matrix::CreateFromQuaternion(rotation);
-    camera.Translation(position);
+    updateFromParams();
 
     mouseLastX = mouseState.x;
     mouseLastY = mouseState.y;
 }
 
-void ModuleCamera::lookAt(const Vector3& target)
+void ModuleCamera::moveAt(const Vector3& target)
 {
     position = target;
-    viewMatrix = Matrix::CreateLookAt(position, Vector3::Zero, Vector3::Up);
-    //reset rotations
-    rotation = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), XMConvertToRadians(0.0f));
+    params.translation = target;
+    Vector3 forward = Vector3::Zero - target;
+    if (forward.LengthSquared() > 1e-8f)
+    {
+        forward.Normalize();
 
-    camera = Matrix::CreateFromQuaternion(rotation);
-    camera.Translation(target);
-    params.translation=position;
-    params.azimuthal=0.0f;
-    params.polar=0.0f;
+        // Invert the rotation built in updateFromParams():
+        float y = forward.y;
+        if (y > 1.0f)  y = 1.0f;
+        if (y < -1.0f) y = -1.0f;
+        // question: does directx have specialized math functions for this or std is fine ?
+        params.azimuthal = std::asin(y);
+        params.polar     = std::atan2(-forward.x, -forward.z);
+    }
 
-    lastTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    updateFromParams();
 
+    lastTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
 void ModuleCamera::onResize(unsigned _width, unsigned _height)
@@ -163,4 +159,21 @@ void ModuleCamera::onResize(unsigned _width, unsigned _height)
 Matrix ModuleCamera::getPerspectiveProjection() const
 {
     return Matrix::CreatePerspectiveFieldOfView(fov, aspectRatio, nearPlane, farPlane);
+}
+
+void ModuleCamera::updateFromParams()
+{
+    const Quaternion rotation_polar = Quaternion::CreateFromAxisAngle(Vector3(0.0f, 1.0f, 0.0f), params.polar);
+    const Quaternion rotation_azimuthal = Quaternion::CreateFromAxisAngle(Vector3(1.0f, 0.0f, 0.0f), params.azimuthal);
+    rotation = rotation_azimuthal * rotation_polar;
+    position = params.translation;
+
+    Quaternion invRot;
+    rotation.Inverse(invRot);
+
+    viewMatrix = Matrix::CreateFromQuaternion(invRot);
+    viewMatrix.Translation(Vector3::Transform(-position, invRot));
+
+    camera = Matrix::CreateFromQuaternion(rotation);
+    camera.Translation(position);
 }

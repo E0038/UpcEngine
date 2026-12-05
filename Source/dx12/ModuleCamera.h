@@ -16,7 +16,7 @@ public:
 
     bool init() override;
     void update() override;
-    void lookAt(const Vector3& target);
+    void moveAt(const Vector3& target);
     void onResize(unsigned width, unsigned height);
 
     [[nodiscard]] Matrix getViewMatrix() const { return viewMatrix; }
@@ -39,6 +39,8 @@ public:
     }
 
 private:
+    void updateFromParams();
+
     Matrix viewMatrix;
     Matrix model = Matrix::Identity;
     Matrix camera;
