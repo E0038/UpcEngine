@@ -1,3 +1,4 @@
+#include "Globals.h"
 #include "Exercise4.h"
 
 #include "Application.h"

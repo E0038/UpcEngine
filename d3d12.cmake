@@ -25,15 +25,14 @@ include_directories(Source)
 include_directories(Source/3rdParty/ImGuizmo)
 include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
-include_directories(Source/3rdParty/DirectXTex/DirectXTex)
-include_directories(Source/3rdParty/DirectXTex/Common)
+include_directories(Source/3rdParty/DirectXTex)
 
 
 # ---------------------------------------------------------------------------
 # Executable
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
-        Source/d3dx12.h
+#        Source/d3dx12.h
         Source/Engine.rc
         Source/Engine.cpp
         Source/Engine.h
@@ -119,18 +118,27 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 
 )
 # ---------------------------------------------------------------------------
-# vcpkg dependencies
+# dependencies
 # ---------------------------------------------------------------------------
-
+# this works but i don't want to have two instances of so I created and adapted the cmake build file in the vendored dir
+#include(FetchContent)
+#FetchContent_Declare(
+#        DirectXTex
+#        GIT_REPOSITORY https://github.com/microsoft/DirectXTex.git
+#        GIT_TAG may2026
+#        GIT_SHALLOW TRUE
+#)
+#
+#FetchContent_MakeAvailable(DirectXTex)
 # I still keep the lib vendored because in the vcpkg is missing some headers, I might move it outside when I have more time to fix it.
-#find_package(directxtex CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PUBLIC DirectXTex)
+#find_package(directxtex CONFIG REQUIRED) # don't work with vcpkg
+target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
 
 find_package(winpixevent CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PUBLIC Microsoft::WinPixEventRuntime)
+target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
 
 find_package(directxmath CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PUBLIC Microsoft::DirectXMath)
+target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectXMath)
 
 #find_package(directx-headers CONFIG REQUIRED)
 #target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)
