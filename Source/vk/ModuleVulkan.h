@@ -9,7 +9,6 @@ constexpr bool enableValidationLayers = false;
 constexpr bool enableValidationLayers = true;
 #endif
 
-
 class ModuleVulkan : public Module {
 public:
     ModuleVulkan();
@@ -26,63 +25,84 @@ public:
 
     void resize();
 
-
     // void initCommandPool();
 
-    [[nodiscard]] vk::Instance getInstance() const { return instance; };
-    [[nodiscard]] vk::Device getDevice() const { return device; };
-    [[nodiscard]] vk::PhysicalDevice getPhysicalDevice() const { return physicalDevice; };
-    [[nodiscard]] SDL_Window *getWindow() const { return window; };
+    [[nodiscard]] vk::Instance getInstance() const { return *instance; }
+    [[nodiscard]] vk::Device getDevice() const { return *device; }
+    [[nodiscard]] vk::PhysicalDevice getPhysicalDevice() const { return *physicalDevice; }
+    [[nodiscard]] SDL_Window *getWindow() const { return window; }
 
-    /*
-    vk::Queue *getQueue() const;
+    [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const;
 
-    vk::CommandPool *getCommandPool() const;
-
-    vk::DescriptorPool *getDescriptorPool() const;
-    vk::DescriptorSetLayout *getDescriptorSetLayout() const;
-    vk::PipelineLayout *getPipelineLayout() const;
-    vk::Pipeline *getPipeline() const;
-    vk::RenderPass *getRenderPass() const;
-    vk::Framebuffer *getFramebuffer() const;
-    vk::Semaphore *getSemaphore() const;
-    vk::Fence *getFence() const;
-    vk::CommandBuffer *getCommandBuffer() const;*/
+    [[nodiscard]] vk::raii::Queue getQueue() const { return queue; };
+    // [[nodiscard]] vk::raii::CommandPool getCommandPool() const { return commandPool;};
+    // [[nodiscard]] vk::raii::DescriptorPool getDescriptorPool() const { return  ;};
+    // [[nodiscard]] vk::raii::DescriptorSetLayout getDescriptorSetLayout() const { return  ;};
+    // [[nodiscard]] vk::raii::PipelineLayout getPipelineLayout() const { return pipelineLayout ;};
+    // [[nodiscard]] vk::raii::Pipeline getPipeline() const { return  pipeline;};
+    // [[nodiscard]] vk::raii::RenderPass getRenderPass() const { return  ;};
+    // [[nodiscard]] vk::raii::Framebuffer getFramebuffer() const { return  ;};
+    // [[nodiscard]] vk::raii::Semaphore getSemaphore() const { return  ;};
+    // [[nodiscard]] vk::raii::Fence getFence() const { return  drawFence;};
+    // [[nodiscard]] vk::raii::CommandBuffer getCommandBuffer() const { return  ;};
 
 private:
     bool initWindow();
 
     bool createInstance();
+
     bool createSurface();
+
+    bool createLogicalDevice();
+
     bool createDevices();
 
     bool createDebugMessenger();
 
+    static vk::SurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR> &avail_format);
+
+    bool createSwapChain();
+
+    bool createImageViews();
+
+    static std::vector<char> readFile(const std::string &filename);
+
+    bool createGraphicsPipeline();
+
+    bool createCommands();
+
+    bool createSyncObjects();
+
     bool initVulkan();
 
     vk::raii::Context context;
-    vk::Instance instance = nullptr;
-    VkSurfaceKHR surface = nullptr;
+    vk::raii::Instance instance = nullptr;
+    vk::raii::SurfaceKHR surface = nullptr;
     vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
-    vk::PhysicalDevice physicalDevice = nullptr;
-    vk::Device device = nullptr;
-    uint32_t queueIndex = ~0;
+    vk::raii::PhysicalDevice physicalDevice = nullptr;
+    vk::raii::Device device = nullptr;
     vk::raii::Queue queue = nullptr;
     vk::raii::SwapchainKHR swapChain = nullptr;
     std::vector<vk::Image> swapChainImages;
     vk::raii::PipelineLayout pipelineLayout = nullptr;
     vk::raii::Pipeline graphicsPipeline = nullptr;
-
     vk::raii::CommandPool commandPool = nullptr;
-    vk::raii::CommandBuffer commandBuffer = nullptr;
 
     vk::raii::Semaphore presentCompleteSemaphore = nullptr;
     vk::raii::Semaphore renderFinishedSemaphore = nullptr;
     vk::raii::Fence drawFence = nullptr;
+    std::vector<vk::raii::ImageView> swapChainImageViews;
+    std::vector<vk::raii::CommandBuffer> commandBuffers;
 
+    std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
+    std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
+    std::vector<vk::raii::Fence> inFlightFences;
+    uint32_t frameIndex = 0;
     //default initial size
-    int windowWidth = 980;
-    int windowHeight = 720;
+    uint32_t windowWidth = 980;
+    uint32_t windowHeight = 720;
+    uint32_t queueIndex = ~0;
 
     SDL_Window *window = nullptr;
+    vk::SurfaceFormatKHR swapChainSurfaceFormat;
 };

@@ -75,7 +75,7 @@ inline size_t alignUp(size_t value, size_t alignment)
 #if defined(__INTELLISENSE__) || !defined(USE_CPP20_MODULES)
 #include <vulkan/vulkan_raii.hpp>
 #else
-import vulkan_hpp;
+import vulkan;
 #endif
 
 // SDL3 includes

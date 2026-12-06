@@ -44,6 +44,12 @@ FetchContent_Declare(
 
 # Populate dependencies
 FetchContent_MakeAvailable(SDL3 glm)
+
+# Resolve Vulkan/SDL before the Vulkan::cppm target below uses their variables
+# and imported targets (find_package must run before ${Vulkan_INCLUDE_DIR} is read).
+find_package(Vulkan REQUIRED) # Make sure the VULKAN_SDK variable is set.
+find_package(SDL3 REQUIRED CONFIG)
+
 # ---------------------------------------------------------------------------
 # Vulkan HPP configuration to use the more modern c++ vulkan api
 # ---------------------------------------------------------------------------
@@ -54,6 +60,8 @@ if (ENABLE_CPP20_MODULE)
     target_compile_definitions(VulkanCppModule
             PUBLIC VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 VULKAN_HPP_NO_STRUCT_CONSTRUCTORS=1
     )
+    # Make consumers use "import vulkan;" from Globals.h instead of the headers.
+    target_compile_definitions(VulkanCppModule INTERFACE USE_CPP20_MODULES)
     target_include_directories(VulkanCppModule
             PUBLIC
             "${Vulkan_INCLUDE_DIR}"
@@ -101,8 +109,6 @@ else ()
             INTERFACE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 VULKAN_HPP_NO_STRUCT_CONSTRUCTORS=1
     )
 endif ()
-find_package(Vulkan REQUIRED)# Make sure the VULKAN_SDK variable is set.
-find_package(SDL3 REQUIRED CONFIG)
 
 include_directories(${Vulkan_INCLUDE_DIRS})
 include_directories(Source)
@@ -135,7 +141,7 @@ add_executable(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}
         SDL3::SDL3
         glm::glm
-        Vulkan::Vulkan)
+        Vulkan::cppm)
 
 target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers $<$<CONFIG:Release>: -O3 >)
 
