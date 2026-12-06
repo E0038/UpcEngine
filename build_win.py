@@ -1,3 +1,4 @@
+# this script should be better as a .cmd batch but the windows cmdline syntax is horrible, so I use python.
 import os
 import sys
 from pathlib import Path
