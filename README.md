@@ -11,7 +11,7 @@ The project is structured as follows:
 - CMakeLists.txt: Contains the build configuration for the engine
 
 ## Getting Started
-To build you can choose 2 ways to build the project one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way for me it's with cmake but the class requiment say that should work with VS, so I leave both to be able to edit from outside VS. 
+To build you can choose 2 ways to build the project one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way for me it's with cmake but the class requiment say that should work with VS, so I leave both to be able to build from outside VS.
 
 To get started, clone the repository and with the submodules using git:
 ````
@@ -28,7 +28,7 @@ to build with Visual Studio open the solution file located in the Sources.
 
 ### Camera controls
 
-- **Keyboard**: WASD or Arrow keys to move, Shift to increase speed, Ctrl to look around. "f" to focus on the texture object 
+- **Keyboard**: WASD or Arrow keys to move, Shift to increase speed, Ctrl to look around. "f" to focus on the texture object
 - **Mouse**: scroll wheel to zoom.
 - **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.
 
