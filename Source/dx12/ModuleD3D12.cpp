@@ -156,12 +156,12 @@ void ModuleD3D12::resize()
     RECT clientRect = {};
     GetClientRect(hWnd, &clientRect);
 
-    auto newWidth = clientRect.right - clientRect.left;
-    auto newHeight = clientRect.bottom - clientRect.top;
-    if (newWidth > 0 && newHeight > 0 && (currentW != wWidth || currentH != wHeight))
+    auto newWidth = static_cast<unsigned>(clientRect.right - clientRect.left);
+    auto newHeight = static_cast<unsigned>(clientRect.bottom - clientRect.top);
+    if (newWidth > 0 && newHeight > 0 && (currentW != newWidth || currentH != newHeight))
     {
-        this->wWidth = static_cast<unsigned>(clientRect.right - clientRect.left);
-        this->wHeight = static_cast<unsigned>(clientRect.bottom - clientRect.top);
+        this->wWidth = newWidth;
+        this->wHeight = newHeight;
         flush();
         for (unsigned i = 0; i < FRAMES_IN_FLIGHT; ++i)
         {
