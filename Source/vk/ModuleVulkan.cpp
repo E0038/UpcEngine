@@ -250,6 +250,20 @@ bool ModuleVulkan::createLogicalDevice() {
     std::vector<const char *> requiredDeviceExtension = {
         vk::KHRSwapchainExtensionName,
     };
+
+    // Device level debug utils are only needed to name objects, but the function
+    // pointers are only valid when the extension is enabled on the device too.
+    if (validationEnabled) {
+        const bool debugUtilsSupported = std::ranges::any_of(
+            physicalDevice.enumerateDeviceExtensionProperties(), [](const vk::ExtensionProperties &extension) {
+                return std::string_view(extension.extensionName.data()) == vk::EXTDebugUtilsExtensionName;
+            });
+        if (debugUtilsSupported) {
+            requiredDeviceExtension.push_back(vk::EXTDebugUtilsExtensionName);
+            debugUtilsEnabled = true;
+        }
+    }
+
     std::vector<vk::QueueFamilyProperties> queueFamilyProperties = physicalDevice.getQueueFamilyProperties();
 
     // get the first index into queueFamilyProperties which supports both graphics and present

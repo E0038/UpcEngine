@@ -1,7 +1,7 @@
 #pragma once
-
 #include "Globals.h"
 #include "Module.h"
+
 const std::vector<char const *> validationLayers = {"VK_LAYER_KHRONOS_validation"};
 #ifdef NDEBUG
 constexpr bool enableValidationLayers = false;
@@ -32,9 +32,18 @@ public:
     [[nodiscard]] vk::Instance getInstance() const { return *instance; }
     [[nodiscard]] vk::Device getDevice() const { return *device; }
     [[nodiscard]] vk::PhysicalDevice getPhysicalDevice() const { return *physicalDevice; }
+    [[nodiscard]] vk::raii::Device &getRaiiDevice() { return device; }
+    [[nodiscard]] vk::raii::PhysicalDevice &getRaiiPhysicalDevice() { return physicalDevice; }
+    [[nodiscard]] vk::raii::Queue &getRaiiQueue() { return queue; }
+    [[nodiscard]] uint32_t getQueueIndex() const { return queueIndex; }
+    [[nodiscard]] vk::SurfaceFormatKHR getSwapChainSurfaceFormat() const { return swapChainSurfaceFormat; }
+    [[nodiscard]] bool isValidationEnabled() const { return validationEnabled; }
+    [[nodiscard]] bool isDebugUtilsEnabled() const { return debugUtilsEnabled; }
     [[nodiscard]] SDL_Window *getWindow() const { return window; }
 
     [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const;
+
+    [[nodiscard]] static std::vector<char> readFile(const std::string &filename);
 
     [[nodiscard]] vk::raii::Queue getQueue() const { return queue; }
     [[nodiscard]] vk::CommandPool getCommandPool() const { return commandPool;};
@@ -74,8 +83,6 @@ private:
 
     bool createImageViews();
 
-    static std::vector<char> readFile(const std::string &filename);
-
     bool createGraphicsPipeline();
 
     bool createCommands();
@@ -111,6 +118,7 @@ private:
     uint32_t currentImageIndex = 0;
     bool frameActive = false;
     bool validationEnabled = enableValidationLayers;
+    bool debugUtilsEnabled = false;
 
     //default initial size
     uint32_t windowWidth = 980;

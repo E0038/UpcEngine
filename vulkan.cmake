@@ -116,6 +116,43 @@ include_directories(Source/3rdParty/ImGuizmo)
 include_directories(Source/3rdParty/tinygltf)
 include_directories(Source/3rdParty/imgui-docking)
 
+# ---------------------------------------------------------------------------
+# HLSL -> SPIR-V (the same shader sources the DX12 build uses)
+# ---------------------------------------------------------------------------
+set(_dxc_hints "$ENV{VULKAN_SDK}/bin")
+if (Vulkan_GLSLC_EXECUTABLE)
+    get_filename_component(_vulkan_bin_dir "${Vulkan_GLSLC_EXECUTABLE}" DIRECTORY)
+    list(APPEND _dxc_hints "${_vulkan_bin_dir}")
+endif ()
+find_program(DXC_EXECUTABLE NAMES dxc HINTS ${_dxc_hints})
+if (NOT DXC_EXECUTABLE)
+    message(FATAL_ERROR
+            "dxc was not found. It ships with the Vulkan SDK; set VULKAN_SDK or add it to PATH.")
+endif ()
+
+set(VK_SHADER_OUTPUT_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/shaders")
+file(MAKE_DIRECTORY "${VK_SHADER_OUTPUT_DIR}")
+
+# Compile directX HLSL shader to a vulkan format, so I don't have create diferent shader for each platform
+function(add_vk_hlsl_shader HLSL_SOURCE SPV_NAME SHADER_PROFILE)
+    set(HLSL_PATH "${CMAKE_SOURCE_DIR}/${HLSL_SOURCE}")
+    set(SPV_PATH "${VK_SHADER_OUTPUT_DIR}/${SPV_NAME}")
+
+    add_custom_command(
+            OUTPUT "${SPV_PATH}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${VK_SHADER_OUTPUT_DIR}"
+            COMMAND "${DXC_EXECUTABLE}" -T ${SHADER_PROFILE} -E main -spirv -Fo "${SPV_PATH}" "${HLSL_PATH}"
+            DEPENDS "${HLSL_PATH}"
+            COMMENT "Compiling ${HLSL_SOURCE} -> ${SPV_NAME}"
+            VERBATIM
+    )
+
+    set(VK_SPV_SHADERS ${VK_SPV_SHADERS} "${SPV_PATH}" PARENT_SCOPE)
+endfunction()
+
+add_vk_hlsl_shader(Source/shaders/ex2VertexS.hlsl ex2VertexS.spv vs_6_0)
+add_vk_hlsl_shader(Source/shaders/Ex2PixelS.hlsl Ex2PixelS.spv ps_6_0)
+
 add_executable(${PROJECT_NAME}
         Source/Globals.h
         Source/Globals.cpp
@@ -126,8 +163,8 @@ add_executable(${PROJECT_NAME}
 
         Source/vk/ModuleVulkan.cpp
         Source/vk/ModuleVulkan.h
-#        Source/vk/ModuleVKResources.cpp
-#        Source/vk/ModuleVKResources.h
+        Source/vk/ModuleVKResources.cpp
+        Source/vk/ModuleVKResources.h
         Source/exercises/Ex1Vk.cpp
         Source/exercises/Ex1Vk.h
         Source/3rdParty/imgui-docking/imgui.cpp
@@ -136,6 +173,9 @@ add_executable(${PROJECT_NAME}
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_sdl3.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_vulkan.cpp
+        Source/exercises/Ex2Vk.cpp
+        Source/exercises/Ex2Vk.h
+        ${VK_SPV_SHADERS}
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}

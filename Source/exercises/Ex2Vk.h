@@ -1,0 +1,23 @@
+#pragma once
+#include "Globals.h"
+#include "Module.h"
+#include "vk/ModuleVKResources.h"
+
+class Ex2Vk : public Module {
+public:
+    void createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
+                               const vk::raii::ShaderModule &pixelShader);
+
+    bool init() override;
+
+    void render() override;
+
+private:
+    struct Vertex {
+        float x, y, z;
+    };
+
+    ModuleVKResources::Buffer vertexBuffer;
+    vk::raii::PipelineLayout pipelineLayout = nullptr;
+    vk::raii::Pipeline graphicsPipeline = nullptr;
+};
