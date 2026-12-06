@@ -25,6 +25,8 @@ public:
 
     void resize();
 
+    void recreateSwapChain();
+
     // void initCommandPool();
 
     [[nodiscard]] vk::Instance getInstance() const { return *instance; }
@@ -34,17 +36,24 @@ public:
 
     [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const;
 
-    [[nodiscard]] vk::raii::Queue getQueue() const { return queue; };
-    // [[nodiscard]] vk::raii::CommandPool getCommandPool() const { return commandPool;};
-    // [[nodiscard]] vk::raii::DescriptorPool getDescriptorPool() const { return  ;};
+    [[nodiscard]] vk::raii::Queue getQueue() const { return queue; }
+    [[nodiscard]] vk::CommandPool getCommandPool() const { return commandPool;};
     // [[nodiscard]] vk::raii::DescriptorSetLayout getDescriptorSetLayout() const { return  ;};
     // [[nodiscard]] vk::raii::PipelineLayout getPipelineLayout() const { return pipelineLayout ;};
     // [[nodiscard]] vk::raii::Pipeline getPipeline() const { return  pipeline;};
     // [[nodiscard]] vk::raii::RenderPass getRenderPass() const { return  ;};
     // [[nodiscard]] vk::raii::Framebuffer getFramebuffer() const { return  ;};
     // [[nodiscard]] vk::raii::Semaphore getSemaphore() const { return  ;};
-    // [[nodiscard]] vk::raii::Fence getFence() const { return  drawFence;};
-    // [[nodiscard]] vk::raii::CommandBuffer getCommandBuffer() const { return  ;};
+    [[nodiscard]] vk::Fence getFence() const { return  inFlightFences[currentFrameIndex];};
+    [[nodiscard]] vk::raii::CommandBuffer &getCommandBuffer() { return commandBuffers[currentFrameIndex]; };
+
+    // Frame accessors, mirroring the DX12 module API so an exercise can record
+    // its own draw commands between preRender() and postRender().
+    [[nodiscard]] uint32_t getCurrentImageIndex() const { return currentImageIndex; }
+    [[nodiscard]] vk::Image getCurrentImage() const { return swapChainImages[currentImageIndex]; }
+    [[nodiscard]] vk::raii::ImageView &getCurrentImageView() { return swapChainImageViews[currentImageIndex]; }
+    [[nodiscard]] vk::Extent2D getSwapChainExtent() const { return swapChainExtent; }
+    [[nodiscard]] bool isFrameActive() const { return frameActive; }
 
 private:
     bool initWindow();
@@ -97,12 +106,18 @@ private:
     std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
     std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
     std::vector<vk::raii::Fence> inFlightFences;
-    uint32_t frameIndex = 0;
+    uint32_t currentFrameIndex = 0;
+    uint32_t lastCompletedFrame=0;
+    uint32_t currentImageIndex = 0;
+    bool frameActive = false;
+    bool validationEnabled = enableValidationLayers;
+
     //default initial size
     uint32_t windowWidth = 980;
     uint32_t windowHeight = 720;
-    uint32_t queueIndex = ~0;
+    uint32_t queueIndex = ~0u;
 
     SDL_Window *window = nullptr;
     vk::SurfaceFormatKHR swapChainSurfaceFormat;
+    vk::Extent2D swapChainExtent{};
 };

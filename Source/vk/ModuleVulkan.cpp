@@ -2,7 +2,9 @@
 #include "ModuleVulkan.h"
 
 #include <algorithm>
+#include <limits>
 #include <map>
+#include <string_view>
 #include <utility>
 #include <vulkan/vulkan.hpp>
 
@@ -11,25 +13,7 @@
 ModuleVulkan::ModuleVulkan() {
 }
 
-
-// Debug callback for vk::raii - uses raw Vulkan C types for cross-platform compatibility
-static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackVkRaii(
-    VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
-    [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT messageType,
-    const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
-    [[maybe_unused]] void *pUserData) {
-    if (messageSeverity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) {
-        // Print a message to the console
-        LOG_ERROR("VK_DEBUG", "Validation layer: "+ std::string(pCallbackData->pMessage));
-    } else {
-        LOG_INFO("VK_DEBUG", "Validation layer: "+ std::string(pCallbackData->pMessage));
-        // Print a message to the console
-    }
-
-    return VK_FALSE;
-}
-
-// Vulkan-Hpp style callback signature for newer headers expecting vk:: types
+// Vulkan-Hpp style debug callback
 static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallbackVkHpp(
     vk::DebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
     [[maybe_unused]] vk::DebugUtilsMessageTypeFlagsEXT messageType,
@@ -43,15 +27,26 @@ static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallbackVkHpp(
     return vk::False;
 }
 
-
 bool ModuleVulkan::cleanUp() {
-    // The surface must be destroyed before the window it was created from.
+    // Wait until the GPU is done with every submitted frame before destroying
+    // the objects those submissions reference.
+    if (*device != nullptr) {
+        device.waitIdle();
+    }
+
+    // Image views reference swap chain images, and the swap chain references the
+    // surface, so they must be destroyed in this order.
+    swapChainImageViews.clear();
+    swapChain.clear();
+
     if (surface != nullptr) {
         surface.clear();
-        if (window != nullptr) {
-            SDL_DestroyWindow(window);
-            window = nullptr;
-        }
+    }
+
+    // The surface must be destroyed before the window it was created from.
+    if (window != nullptr) {
+        SDL_DestroyWindow(window);
+        window = nullptr;
     }
     return true;
 }
@@ -64,12 +59,99 @@ bool ModuleVulkan::init() {
 }
 
 void ModuleVulkan::preRender() {
+    frameActive = false;
+    if (*device == nullptr || *swapChain == nullptr) {
+        return;
+    }
+
+    // Wait until the previous frame that used this slot has finished.
+    const vk::Result fenceResult = device.waitForFences(*inFlightFences[currentFrameIndex], vk::True, UINT64_MAX);
+    if (fenceResult != vk::Result::eSuccess) {
+        LOG_ERROR("VK", "Failed to wait for the in flight fence");
+        return;
+    }
+
+    uint32_t imageIndex = 0;
+    try {
+        auto [result, acquiredImageIndex] =
+                swapChain.acquireNextImage(UINT64_MAX, *presentCompleteSemaphores[currentFrameIndex]);
+        if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
+            LOG_ERROR("VK", "Failed to acquire the next swap chain image");
+            return;
+        }
+        imageIndex = acquiredImageIndex;
+    } catch (const vk::OutOfDateKHRError &) {
+        recreateSwapChain();
+        return;
+    }
+
+    currentImageIndex = imageIndex;
+
+    // Reset the fence only when we are actually going to submit work.
+    device.resetFences(*inFlightFences[currentFrameIndex]);
+
+    auto &commandBuffer = commandBuffers[currentFrameIndex];
+    commandBuffer.reset();
+    commandBuffer.begin(vk::CommandBufferBeginInfo{
+        .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit
+    });
+
+    frameActive = true;
 }
 
 void ModuleVulkan::render() {
 }
 
 void ModuleVulkan::postRender() {
+    if (!frameActive) {
+        return;
+    }
+    frameActive = false;
+
+    auto &commandBuffer = commandBuffers[currentFrameIndex];
+    commandBuffer.end();
+
+    vk::PipelineStageFlags waitDestinationStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
+    const vk::Semaphore waitSemaphore = *presentCompleteSemaphores[currentFrameIndex];
+    const vk::Semaphore signalSemaphore = *renderFinishedSemaphores[currentImageIndex];
+
+    const vk::SubmitInfo submitInfo{
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &waitSemaphore,
+        .pWaitDstStageMask = &waitDestinationStageMask,
+        .commandBufferCount = 1,
+        .pCommandBuffers = &*commandBuffer,
+        .signalSemaphoreCount = 1,
+        .pSignalSemaphores = &signalSemaphore
+    };
+    queue.submit(submitInfo, *inFlightFences[currentFrameIndex]);
+
+    const vk::PresentInfoKHR presentInfo{
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &signalSemaphore,
+        .swapchainCount = 1,
+        .pSwapchains = &*swapChain,
+        .pImageIndices = &currentImageIndex
+    };
+
+    vk::Result result = vk::Result::eSuccess;
+    try {
+        result = queue.presentKHR(presentInfo);
+    } catch (const vk::OutOfDateKHRError &) {
+        recreateSwapChain();
+        return;
+    }
+
+    if (result == vk::Result::eSuboptimalKHR || result == vk::Result::eErrorOutOfDateKHR) {
+        recreateSwapChain();
+        return;
+    }
+    if (result != vk::Result::eSuccess) {
+        LOG_ERROR("VK", "Failed to present the swap chain image");
+        return;
+    }
+
+    currentFrameIndex = (currentFrameIndex + 1) % FRAMES_IN_FLIGHT;
 }
 
 bool ModuleVulkan::initWindow() {
@@ -102,11 +184,36 @@ bool ModuleVulkan::initWindow() {
 
 bool ModuleVulkan::createInstance() {
     uint32_t extensionCount = 0;
-    const char *const*extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
-    if (!extensions) {
+    const char *const *sdlExtensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
+    if (!sdlExtensions) {
         LOG_ERROR("VK", "Failed to get required Vulkan instance extensions: " + std::string(SDL_GetError()));
         return false;
     }
+
+    std::vector<const char *> extensions(sdlExtensions, sdlExtensions + extensionCount);
+
+    if (validationEnabled) {
+        const bool layerAvailable = std::ranges::any_of(
+            context.enumerateInstanceLayerProperties(), [](const vk::LayerProperties &layer) {
+                return std::string_view(layer.layerName.data()) == "VK_LAYER_KHRONOS_validation";
+            });
+        const bool debugUtilsAvailable = std::ranges::any_of(
+            context.enumerateInstanceExtensionProperties(), [](const vk::ExtensionProperties &extension) {
+                return std::string_view(extension.extensionName.data()) == vk::EXTDebugUtilsExtensionName;
+            });
+
+        const bool alreadyEnabled = std::ranges::any_of(extensions, [](const char *name) {
+            return std::string_view(name) == vk::EXTDebugUtilsExtensionName;
+        });
+        if (!layerAvailable || !debugUtilsAvailable) {
+            LOG_WARNING("VK", "Validation layer or VK_EXT_debug_utils is not available, disabling validation");
+            validationEnabled = false;
+        } else if (!alreadyEnabled) {
+            // vkCreateDebugUtilsMessengerEXT is only loaded when this extension is enabled.
+            extensions.push_back(vk::EXTDebugUtilsExtensionName);
+        }
+    }
+
     vk::ApplicationInfo appInfo = {};
     appInfo.pApplicationName = APP_NAME;
     appInfo.applicationVersion = VK_MAKE_VERSION(APP_VERSION_MAJOR, APP_VERSION_MINOR, APP_VERSION_PATCH);
@@ -115,13 +222,15 @@ bool ModuleVulkan::createInstance() {
     // Request 1.4, but never more than what the installed loader actually supports.
     appInfo.apiVersion = std::min(vk::ApiVersion14, context.enumerateInstanceVersion());
 
-
     vk::InstanceCreateInfo createInfo;
     createInfo.pApplicationInfo = &appInfo;
+    createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    createInfo.ppEnabledExtensionNames = extensions.data();
+    if (validationEnabled) {
+        createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
+        createInfo.ppEnabledLayerNames = validationLayers.data();
+    }
 
-
-    createInfo.enabledExtensionCount = extensionCount;
-    createInfo.ppEnabledExtensionNames = extensions;
     instance = vk::raii::Instance(context, createInfo);
 
     return true;
@@ -137,7 +246,6 @@ bool ModuleVulkan::createSurface() {
     return true;
 }
 
-
 bool ModuleVulkan::createLogicalDevice() {
     std::vector<const char *> requiredDeviceExtension = {
         vk::KHRSwapchainExtensionName,
@@ -145,7 +253,7 @@ bool ModuleVulkan::createLogicalDevice() {
     std::vector<vk::QueueFamilyProperties> queueFamilyProperties = physicalDevice.getQueueFamilyProperties();
 
     // get the first index into queueFamilyProperties which supports both graphics and present
-    uint32_t queueIndex = ~0;
+    queueIndex = ~0;
     for (uint32_t qfpIndex = 0; qfpIndex < queueFamilyProperties.size(); qfpIndex++) {
         if ((queueFamilyProperties[qfpIndex].queueFlags & vk::QueueFlagBits::eGraphics) &&
             physicalDevice.getSurfaceSupportKHR(qfpIndex, *surface)) {
@@ -154,20 +262,19 @@ bool ModuleVulkan::createLogicalDevice() {
             break;
         }
     }
-    if (queueIndex == ~0) {
+    if (queueIndex == ~0u) {
         LOG_ERROR("VK", "Could not find a queue for graphics and present");
+        return false;
     }
 
     // query for Vulkan 1.3 features
     vk::StructureChain<vk::PhysicalDeviceFeatures2,
                 vk::PhysicalDeviceVulkan11Features,
-                vk::PhysicalDeviceVulkan13Features,
-                vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
+                vk::PhysicalDeviceVulkan13Features>
             featureChain = {
                 {}, // vk::PhysicalDeviceFeatures2
                 {.shaderDrawParameters = true}, // vk::PhysicalDeviceVulkan11Features
-                {.dynamicRendering = true}, // vk::PhysicalDeviceVulkan13Features
-                {.extendedDynamicState = true} // vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT
+                {.dynamicRendering = true} // vk::PhysicalDeviceVulkan13Features
             };
 
     // create a Device
@@ -221,7 +328,6 @@ bool ModuleVulkan::createDevices() {
                 break;
         }
 
-
         // Maximum possible size of textures affects graphics quality
         score += deviceProperties.limits.maxImageDimension2D / 1000;
 
@@ -239,42 +345,28 @@ bool ModuleVulkan::createDevices() {
 }
 
 bool ModuleVulkan::createDebugMessenger() { // NOLINT(*-convert-member-functions-to-static)
-    if (!enableValidationLayers) {
+    if (!validationEnabled) {
         return true;
     }
 
     try {
-        // Create debug messenger info
-#if defined(__ANDROID__)
         vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-                                                                    vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
-        vk::DebugUtilsMessageTypeFlagsEXT     messageTypeFlags(
-            vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance | vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
+                                                            vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
+        vk::DebugUtilsMessageTypeFlagsEXT messageTypeFlags(
+            vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance |
+            vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
         vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT{
             .messageSeverity = severityFlags,
-            .messageType     = messageTypeFlags,
-            .pfnUserCallback = &debugCallbackVkRaii
+            .messageType = messageTypeFlags,
+            .pfnUserCallback = &debugCallbackVkHpp
         };
         debugMessenger = instance.createDebugUtilsMessengerEXT(debugUtilsMessengerCreateInfoEXT);
-#else
-        vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-                                                                    vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
-        vk::DebugUtilsMessageTypeFlagsEXT     messageTypeFlags(
-            vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance | vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
-        vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT{.messageSeverity = severityFlags,
-                                                                              .messageType     = messageTypeFlags,
-                                                                              .pfnUserCallback = &debugCallbackVkHpp};
-        debugMessenger = instance.createDebugUtilsMessengerEXT(debugUtilsMessengerCreateInfoEXT);
-#endif
         return true;
     } catch (const std::exception &e) {
-        std::cerr << "Failed to set up debug messenger: " << e.what() << std::endl;
+        LOG_ERROR("VK", "Failed to set up debug messenger: " + std::string(e.what()));
         return false;
     }
-
-    return true;
 }
-
 
 vk::SurfaceFormatKHR ModuleVulkan::chooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR> &availableFormats) {
     assert(!availableFormats.empty());
@@ -291,10 +383,17 @@ bool ModuleVulkan::createSwapChain() {
     try {
         // Query swap chain support
         vk::SurfaceCapabilitiesKHR surfaceCapabilities = physicalDevice.getSurfaceCapabilitiesKHR(*surface);
-        vk::Extent2D swapChainExtent = {
-            .width = windowWidth,
-            .height = windowHeight,
-        };
+
+        // If currentExtent is not UINT32_MAX the surface dictates the size (e.g. Wayland).
+        vk::Extent2D extent = surfaceCapabilities.currentExtent;
+        if (extent.width == std::numeric_limits<uint32_t>::max()) {
+            extent.width = std::clamp(windowWidth, surfaceCapabilities.minImageExtent.width,
+                                      surfaceCapabilities.maxImageExtent.width);
+            extent.height = std::clamp(windowHeight, surfaceCapabilities.minImageExtent.height,
+                                       surfaceCapabilities.maxImageExtent.height);
+        }
+        swapChainExtent = extent;
+
         auto minImageCount = std::max(3u, surfaceCapabilities.minImageCount);
         if ((surfaceCapabilities.maxImageCount > 0) && (surfaceCapabilities.maxImageCount < minImageCount)) {
             minImageCount = surfaceCapabilities.maxImageCount;
@@ -320,7 +419,7 @@ bool ModuleVulkan::createSwapChain() {
             .minImageCount = minImageCount,
             .imageFormat = swapChainSurfaceFormat.format,
             .imageColorSpace = swapChainSurfaceFormat.colorSpace,
-            .imageExtent = swapChainExtent,
+            .imageExtent = extent,
             .imageArrayLayers = 1,
             .imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
             .imageSharingMode = vk::SharingMode::eExclusive,
@@ -352,6 +451,7 @@ bool ModuleVulkan::createImageViews() {
         imageViewCreateInfo.image = image;
         swapChainImageViews.emplace_back(device, imageViewCreateInfo);
     }
+    return true;
 }
 
 [[nodiscard]] vk::raii::ShaderModule ModuleVulkan::createShaderModule(const std::vector<char> &code) const {
@@ -380,27 +480,29 @@ bool ModuleVulkan::createGraphicsPipeline() {
 }
 
 bool ModuleVulkan::createCommands() {
+    vk::CommandPoolCreateInfo poolInfo{
+        .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = queueIndex
+    };
+    commandPool = vk::raii::CommandPool(device, poolInfo);
 
-        vk::CommandPoolCreateInfo poolInfo{.flags            = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
-                                           .queueFamilyIndex = queueIndex};
-        commandPool = vk::raii::CommandPool(device, poolInfo);
+    commandBuffers.clear();
+    vk::CommandBufferAllocateInfo allocInfo{
+        .commandPool = commandPool, .level = vk::CommandBufferLevel::ePrimary, .commandBufferCount = FRAMES_IN_FLIGHT
+    };
+    commandBuffers = vk::raii::CommandBuffers(device, allocInfo);
 
-        commandBuffers.clear();
-        vk::CommandBufferAllocateInfo allocInfo{.commandPool = commandPool, .level = vk::CommandBufferLevel::ePrimary, .commandBufferCount = FRAMES_IN_FLIGHT};
-        commandBuffers = vk::raii::CommandBuffers(device, allocInfo);
-
+    return true;
 }
 
 bool ModuleVulkan::createSyncObjects() {
     assert(presentCompleteSemaphores.empty() && renderFinishedSemaphores.empty() && inFlightFences.empty());
 
-    for (size_t i = 0; i < swapChainImages.size(); i++)
-    {
+    for (size_t i = 0; i < swapChainImages.size(); i++) {
         renderFinishedSemaphores.emplace_back(device, vk::SemaphoreCreateInfo());
     }
 
-    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++)
-    {
+    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
         presentCompleteSemaphores.emplace_back(device, vk::SemaphoreCreateInfo());
         inFlightFences.emplace_back(device, vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
     }
@@ -430,9 +532,38 @@ bool ModuleVulkan::initVulkan() {
 void ModuleVulkan::resize() {
     int32_t w, h;
     SDL_GetWindowSize(window, &w, &h);
-    if (w > 0 && h > 0 && w != static_cast<int32_t>(windowWidth) && h != static_cast<int32_t>(windowHeight)) {
+    if (w > 0 && h > 0 && (w != static_cast<int32_t>(windowWidth) || h != static_cast<int32_t>(windowHeight))) {
         windowWidth = w;
         windowHeight = h;
-        //todo: handle resize swapchain
+        recreateSwapChain();
     }
+}
+
+void ModuleVulkan::recreateSwapChain() {
+    int32_t w, h;
+    SDL_GetWindowSize(window, &w, &h);
+    if (w <= 0 || h <= 0) {
+        return;
+    }
+
+    windowWidth = static_cast<uint32_t>(w);
+    windowHeight = static_cast<uint32_t>(h);
+
+    // No frame must be in flight while the swap chain and its image views are replaced.
+    device.waitIdle();
+    swapChainImageViews.clear();
+    renderFinishedSemaphores.clear();
+    swapChain.clear();
+
+    if (!createSwapChain() || !createImageViews()) {
+        return;
+    }
+
+    // Render-finished semaphores are indexed by swap chain image.
+    renderFinishedSemaphores.reserve(swapChainImages.size());
+    for (size_t i = 0; i < swapChainImages.size(); ++i) {
+        renderFinishedSemaphores.emplace_back(device, vk::SemaphoreCreateInfo());
+    }
+
+    currentFrameIndex = 0;
 }
