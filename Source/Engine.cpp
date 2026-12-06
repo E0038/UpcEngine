@@ -37,7 +37,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_ LPWSTR    lpCmdLine,
                      _In_ int       nCmdShow)
 {
-#ifdef USE_PIX
+#if USE_PIX
     HMODULE gpuCapturer = PIXLoadLatestWinPixGpuCapturerLibrary();
     if (gpuCapturer == nullptr)
     {
