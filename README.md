@@ -2,6 +2,9 @@
 
 This is a 3D engine written in C++ using DirectX 12. for educational purposes.
 
+## License
+This project is licensed under the GPLv3 License - see the [LICENSE](LICENSE.md) file for details.
+
 ## Project structure
 The project is structured as follows:
 - Source: Contains the source code for the engine.
@@ -32,4 +35,7 @@ to build with Visual Studio open the solution file located in the Sources.
 - **Mouse**: scroll wheel to zoom.
 - **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.
 
+### Vulkan branch
 
+As we speak I will not add the multipla support in the project, but I still think it's a good learning experience.
+So I leave it as a separated independent branch if you want to give it a look and give me some feedback I will appreciate it, but it's not part of the assignment or project goals.
