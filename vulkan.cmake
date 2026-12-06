@@ -1,0 +1,141 @@
+include(FetchContent)
+
+option(ENABLE_CPP20_MODULE "Enable C++ 20 module support for Vulkan" OFF)
+add_definitions(-DDRIVER_3D_VK)
+if(ANDROID)
+    # Android-specific settings
+    add_definitions(-DPLATFORM_ANDROID)
+#    find_package(game-activity REQUIRED CONFIG)
+else()
+    # Desktop-specific settings
+    add_definitions(-DPLATFORM_DESKTOP)
+#    find_package(glfw3 REQUIRED)
+endif()
+if (ENABLE_CPP20_MODULE)
+    set(CMAKE_CXX_SCAN_FOR_MODULES ON)
+endif ()
+
+
+# ---------------------------------------------------------------------------
+# SDL3 Dependency via FetchContent
+# ---------------------------------------------------------------------------
+set(SDL_TEST OFF CACHE BOOL "Disable SDL test suite" FORCE)
+set(SDL_SHARED ON CACHE BOOL "Build SDL shared library" FORCE)
+set(SDL_STATIC OFF CACHE BOOL "Build SDL static library" FORCE)
+
+FetchContent_Declare(
+        SDL3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG        release-3.4.22
+        GIT_SHALLOW    TRUE
+)
+
+# ---------------------------------------------------------------------------
+# GLM Dependency via FetchContent
+# ---------------------------------------------------------------------------
+set(GLM_BUILD_TESTS OFF CACHE BOOL "Disable GLM tests" FORCE)
+
+FetchContent_Declare(
+        glm
+        GIT_REPOSITORY https://github.com/g-truc/glm.git
+        GIT_TAG        1.0.3
+        GIT_SHALLOW    TRUE
+)
+
+# Populate dependencies
+FetchContent_MakeAvailable(SDL3 glm)
+# ---------------------------------------------------------------------------
+# Vulkan HPP configuration to use the more modern c++ vulkan api
+# ---------------------------------------------------------------------------
+if (ENABLE_CPP20_MODULE)
+    add_library(VulkanCppModule)
+    add_library(Vulkan::cppm ALIAS VulkanCppModule)
+
+    target_compile_definitions(VulkanCppModule
+            PUBLIC VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 VULKAN_HPP_NO_STRUCT_CONSTRUCTORS=1
+    )
+    target_include_directories(VulkanCppModule
+            PUBLIC
+            "${Vulkan_INCLUDE_DIR}"
+    )
+    target_link_libraries(VulkanCppModule
+            PUBLIC
+            Vulkan::Vulkan
+    )
+
+    set_target_properties(VulkanCppModule PROPERTIES CXX_STANDARD 20)
+
+    # Add MSVC-specific compiler options for proper C++ module support
+    if (MSVC)
+        target_compile_options(VulkanCppModule PRIVATE
+                /std:c++latest      # Use latest C++ standard for better module support
+                /permissive-        # Standards conformance mode
+                /Zc:__cplusplus     # Enable correct __cplusplus macro
+                /EHsc               # Enable C++ exception handling
+                /Zc:preprocessor    # Use conforming preprocessor
+                /translateInclude   # Automatically translate #include to import for standard library
+        )
+    endif ()
+
+    target_sources(VulkanCppModule
+            PUBLIC
+            FILE_SET cxx_modules TYPE CXX_MODULES
+            BASE_DIRS
+            "${Vulkan_INCLUDE_DIR}"
+            FILES
+            "${Vulkan_INCLUDE_DIR}/vulkan/vulkan.cppm"
+    )
+
+
+    # Add the vulkan.cppm file directly as a source file
+    target_sources(VulkanCppModule
+            PRIVATE
+            "${Vulkan_INCLUDE_DIR}/vulkan/vulkan.cppm"
+    )
+else ()
+    # Create a dummy interface library when C++ 20 module is disabled
+    add_library(VulkanCppModule INTERFACE)
+    add_library(Vulkan::cppm ALIAS VulkanCppModule)
+    target_link_libraries(VulkanCppModule INTERFACE Vulkan::Vulkan)
+    target_compile_definitions(VulkanCppModule
+            INTERFACE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 VULKAN_HPP_NO_STRUCT_CONSTRUCTORS=1
+    )
+endif ()
+find_package(Vulkan REQUIRED)# Make sure the VULKAN_SDK variable is set.
+find_package(SDL3 REQUIRED CONFIG)
+
+include_directories(${Vulkan_INCLUDE_DIRS})
+include_directories(Source)
+include_directories(Source/3rdParty/ImGuizmo)
+include_directories(Source/3rdParty/tinygltf)
+include_directories(Source/3rdParty/imgui-docking)
+
+add_executable(${PROJECT_NAME}
+        Source/Globals.h
+        Source/Globals.cpp
+        Source/VkEngine.cpp # entry point
+
+        Source/Application.h
+        Source/Application.cpp
+
+        Source/vk/ModuleVulkan.cpp
+        Source/vk/ModuleVulkan.h
+#        Source/vk/ModuleVKResources.cpp
+#        Source/vk/ModuleVKResources.h
+        Source/exercises/Ex1Vk.cpp
+        Source/exercises/Ex1Vk.h
+        Source/3rdParty/imgui-docking/imgui.cpp
+        Source/3rdParty/imgui-docking/imgui_draw.cpp
+        Source/3rdParty/imgui-docking/imgui_tables.cpp
+        Source/3rdParty/imgui-docking/imgui_widgets.cpp
+        Source/3rdParty/imgui-docking/backends/imgui_impl_sdl3.cpp
+        Source/3rdParty/imgui-docking/backends/imgui_impl_vulkan.cpp
+)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}
+        SDL3::SDL3
+        glm::glm
+        Vulkan::Vulkan)
+
+target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers $<$<CONFIG:Release>: -O3 >)
+

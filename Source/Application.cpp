@@ -1,6 +1,19 @@
 #include "Globals.h"
 #include "Application.h"
+#include <ranges>
+#include "util/debug_system.h"
 
+#ifdef DRIVER_3D_VK
+#include "vk/ModuleVulkan.h"
+#include "exercises/Ex1Vk.h"
+
+Application::Application([[maybe_unused]] int argc, [[maybe_unused]] char **argv) : tickList(), tickIndex(0) {
+    modules.push_back(vk = new ModuleVulkan());
+    modules.push_back(new Ex1Vk());
+}
+
+#elifdef DRIVER_3D_DX12
+#include "input/ModuleInput.h" // todo rewrite abstractions
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleResources.h"
@@ -8,9 +21,7 @@
 #include "exercises/Assignment1.h"
 #include "input/ModuleInput.h"
 
-
-Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
-{
+Application::Application(int argc, wchar_t **argv, void *hWnd) : tickList(), tickIndex(0) {
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
     modules.push_back(resources = new ModuleResources());
@@ -20,33 +31,31 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(new Assignment1());
 
 }
+#endif
 
-Application::~Application()
-{
+
+Application::~Application() {
     cleanUp();
 
-    for (auto it = modules.rbegin(); it != modules.rend(); ++it)
-    {
-        delete *it;
+    for (auto & module : std::views::reverse(modules)) {
+        delete module;
     }
 }
 
-bool Application::init()
-{
+bool Application::init() {
     bool ret = true;
 
     for (auto it = modules.begin(); it != modules.end() && ret; ++it)
         ret = (*it)->init();
 
     lastMilis = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch())
-    .count();
+                std::chrono::system_clock::now().time_since_epoch())
+            .count();
 
     return ret;
 }
 
-void Application::update()
-{
+void Application::update() {
     using namespace std::chrono_literals;
 
     // Update milis
@@ -60,24 +69,22 @@ void Application::update()
     tickList[tickIndex] = elapsedMilis;
     tickIndex = (tickIndex + 1) % MAX_FPS_TICKS;
 
-    if (!app->paused)
-    {
-        for (auto it = modules.begin(); it != modules.end(); ++it)
-            (*it)->update();
+    if (!paused) {
+        for (auto &module: modules)
+            module->update();
 
-        for (auto it = modules.begin(); it != modules.end(); ++it)
-            (*it)->preRender();
+        for (auto &module: modules)
+            module->preRender();
 
-        for (auto it = modules.begin(); it != modules.end(); ++it)
-            (*it)->render();
+        for (auto &module: modules)
+            module->render();
 
-        for (auto it = modules.begin(); it != modules.end(); ++it)
-            (*it)->postRender();
+        for (auto &module: modules)
+            module->postRender();
     }
 }
 
-bool Application::cleanUp()
-{
+bool Application::cleanUp() {
     bool ret = true;
 
     for (auto it = modules.rbegin(); it != modules.rend() && ret; ++it)

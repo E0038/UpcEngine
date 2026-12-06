@@ -33,3 +33,6 @@ to build with Visual Studio open the solution file located in the Sources.
 - **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.
 
 
+### Multiplatform implementation
+
+the multiplatform implementation is a self-imposed learning exersice, This changes will remain in a separated branch from the pure DirectX implementation ,the render will be done in Vulkan and the window will be done in SDL3 instead of the glfw3 because it offers a cleaner multiplatform API for both window creation and input handling.

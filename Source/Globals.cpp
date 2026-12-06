@@ -1,6 +1,5 @@
 #include "Globals.h"
-
-
+#ifdef WIN32
 void log(const char file[], int line, const char* format, ...)
 {
 	static char tmp_string[4096];
@@ -14,3 +13,8 @@ void log(const char file[], int line, const char* format, ...)
 	sprintf_s(tmp_string2, 4095, "\n%s(%d) : %s", file, line, tmp_string);
 	OutputDebugStringA(tmp_string2);
 }
+#else
+void log([[maybe_unused]] const char file[], [[maybe_unused]] int line, [[maybe_unused]] const char* format, ...)
+{
+}
+#endif

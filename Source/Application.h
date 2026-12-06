@@ -4,9 +4,6 @@
 
 #include <array>
 #include <vector>
-#include <chrono>
-#include <unordered_map>
-
 
 class ModuleSampler;
 class ModuleResources;
@@ -14,11 +11,20 @@ class ModuleCamera;
 class ModuleShaderDescriptors;
 class ModuleD3D12;
 class Module;
+class ModuleVulkan;
+class ModuleVKResources;
+class ModuleResources;
 
 class Application
 {
 public:
+#ifdef DRIVER_3D_DX12
     Application(int argc, wchar_t** argv, void* hWnd);
+#else
+    Application(int argc, char** argv);
+    [[nodiscard]] SDL_Event* getSDLEvent() const { return event; }
+    void setSDLEvent(SDL_Event &_event)  { event = &_event; }
+#endif
     ~Application();
 
     bool init();
@@ -33,6 +39,8 @@ public:
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
     [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;};
+    [[nodiscard]] ModuleVKResources* getVKResource() const { return vk_resources;}
+    [[nodiscard]] ModuleVulkan* getModuleVk() const { return  vk;}
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
@@ -49,17 +57,23 @@ private:
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
 
     std::vector<Module*> modules;
-    ModuleD3D12* d3d12;
-    ModuleResources* resources;
-    ModuleShaderDescriptors* shaderDescriptors;
-    ModuleCamera* camera;
-    ModuleSampler* samplers;
+    ModuleD3D12* d3d12=nullptr;
+    ModuleResources* resources=nullptr;
+    ModuleShaderDescriptors* shaderDescriptors=nullptr;
+    ModuleCamera* camera=nullptr;
+    ModuleSampler* samplers=nullptr;
+    ModuleVulkan* vk=nullptr;
+    ModuleVKResources* vk_resources=nullptr;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;
     uint64_t tickSum = 0;
     uint64_t elapsedMilis = 0;
     bool paused = false;
+#ifdef DRIVER_3D_VK
+    SDL_Event* event= nullptr;
+#endif
+
 };
 
 extern Application* app;
