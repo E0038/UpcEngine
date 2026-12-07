@@ -220,6 +220,8 @@ void Ex2Vk::render() {
     commandBuffer.bindVertexBuffers(0, vertexBuffers, offsets);
     commandBuffer.draw(3, 1, 0, 0);
 
+    vk->getImgui()->record(commandBuffer);
+
     commandBuffer.endRendering();
 
     // Color attachment -> present, same as the DX12 RENDER_TARGET -> PRESENT barrier.

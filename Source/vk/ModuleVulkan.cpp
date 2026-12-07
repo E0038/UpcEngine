@@ -56,6 +56,7 @@ bool ModuleVulkan::cleanUp() {
 bool ModuleVulkan::init() {
     bool ok = initWindow();
     ok = ok && initVulkan();
+    imGui = new ImGuiVK();
 
     return ok;
 }
@@ -99,6 +100,9 @@ void ModuleVulkan::preRender() {
     });
 
     frameActive = true;
+    if (imGui != nullptr) {
+        imGui->startFrame();
+    }
 }
 
 void ModuleVulkan::render() {
@@ -492,9 +496,6 @@ std::vector<char> ModuleVulkan::readFile(const std::string &filename) {
     return buffer;
 }
 
-bool ModuleVulkan::createGraphicsPipeline() {
-    return true;
-}
 
 bool ModuleVulkan::createCommands() {
     vk::CommandPoolCreateInfo poolInfo{

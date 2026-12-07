@@ -1,6 +1,7 @@
 #pragma once
 #include "Globals.h"
 #include "Module.h"
+#include "imgui/ImGuiVK.h"
 #include "SDL3/SDL_video.h"
 
 const std::vector<char const *> validationLayers = {"VK_LAYER_KHRONOS_validation"};
@@ -44,6 +45,8 @@ public:
 
     [[nodiscard]] vk::ShaderModule createShaderModule(const std::vector<char> &code) const;
 
+    [[nodiscard]] ImGuiVK * getImgui() const { return imGui;};
+
     [[nodiscard]] static std::vector<char> readFile(const std::string &filename);
 
     [[nodiscard]] vk::raii::Queue getQueue() const { return queue; }
@@ -57,12 +60,13 @@ public:
     [[nodiscard]] vk::Fence getFence() const { return  inFlightFences[currentFrameIndex];};
     [[nodiscard]] vk::raii::CommandBuffer &getCommandBuffer() { return commandBuffers[currentFrameIndex]; };
 
-    // Frame accessors, mirroring the DX12 module API so an exercise can record
+    // Frame accessors
     // its own draw commands between preRender() and postRender().
     [[nodiscard]] uint32_t getCurrentImageIndex() const { return currentImageIndex; }
     [[nodiscard]] vk::Image getCurrentImage() const { return swapChainImages[currentImageIndex]; }
     [[nodiscard]] vk::raii::ImageView &getCurrentImageView() { return swapChainImageViews[currentImageIndex]; }
     [[nodiscard]] vk::Extent2D getSwapChainExtent() const { return swapChainExtent; }
+    [[nodiscard]] uint32_t getSwapChainImageCount() const { return static_cast<uint32_t>(swapChainImages.size()); }
     [[nodiscard]] bool isFrameActive() const { return frameActive; }
 
 private:
@@ -83,8 +87,6 @@ private:
     bool createSwapChain();
 
     bool createImageViews();
-
-    bool createGraphicsPipeline();
 
     bool createCommands();
 
@@ -129,4 +131,5 @@ private:
     SDL_Window *window = nullptr;
     vk::SurfaceFormatKHR swapChainSurfaceFormat;
     vk::Extent2D swapChainExtent{};
+    ImGuiVK* imGui = nullptr;
 };

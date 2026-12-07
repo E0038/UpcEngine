@@ -21,6 +21,9 @@ Application *app = nullptr;
 bool processEvents() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        // Forward the event to ImGui so its receives mouse/keyboard input.
+        ImGui_ImplSDL3_ProcessEvent(&event);
+
         switch (event.type) {
             case SDL_EVENT_TERMINATING:
             case SDL_EVENT_WINDOW_DESTROYED:

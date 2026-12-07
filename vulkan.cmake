@@ -168,12 +168,23 @@ add_executable(${PROJECT_NAME}
         Source/Application.h
         Source/Application.cpp
 
+        Source/input/Keyboard.cpp
+        Source/input/Keyboard.h
+        Source/input/Mouse.cpp
+        Source/input/Mouse.h
+#        Still not tested
+#        Source/input/GamePad.cpp
+#        Source/input/GamePad.h
+
         Source/vk/ModuleVulkan.cpp
         Source/vk/ModuleVulkan.h
         Source/vk/ModuleVKResources.cpp
         Source/vk/ModuleVKResources.h
         Source/vk/utils/DDSTextureLoaderVk.cpp
         Source/vk/utils/DDSTextureLoaderVk.h
+
+        Source/imgui/ImGuiVK.cpp
+        Source/imgui/ImGuiVK.h
 
         Source/exercises/Ex1Vk.cpp
         Source/exercises/Ex1Vk.h
@@ -190,15 +201,6 @@ add_executable(${PROJECT_NAME}
         Source/3rdParty/imgui-docking/backends/imgui_impl_vulkan.cpp
 
         ${VK_SPV_SHADERS}
-        Source/input/Keyboard.cpp
-        Source/input/Keyboard.h
-        Source/input/Mouse.cpp
-        Source/input/Mouse.h
-        Source/imgui/ImGuiVK.cpp
-        Source/imgui/ImGuiVK.h
-        #        Source/input/GamePad.cpp
-#        Source/input/GamePad.h
-
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}
