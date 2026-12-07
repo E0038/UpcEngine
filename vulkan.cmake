@@ -2,6 +2,7 @@ include(FetchContent)
 
 option(ENABLE_CPP20_MODULE "Enable C++ 20 module support for Vulkan" OFF)
 add_definitions(-DDRIVER_3D_VK)
+add_definitions(-DUSING_SDL)
 if(ANDROID)
     # Android-specific settings
     add_definitions(-DPLATFORM_ANDROID)
@@ -14,7 +15,6 @@ endif()
 if (ENABLE_CPP20_MODULE)
     set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 endif ()
-
 
 # ---------------------------------------------------------------------------
 # SDL3 Dependency via FetchContent
@@ -42,6 +42,7 @@ FetchContent_Declare(
         GIT_SHALLOW    TRUE
 )
 include(FetchContent)
+# This aims to provide similar functionality to the debug_draw of the DX12 counterpart
 FetchContent_Declare(vkdd
         GIT_REPOSITORY https://github.com/qbart/vkdd
         GIT_TAG master)
@@ -156,7 +157,9 @@ function(add_vk_hlsl_shader HLSL_SOURCE SPV_NAME SHADER_PROFILE)
 endfunction()
 
 add_vk_hlsl_shader(Source/shaders/ex2VertexS.hlsl ex2VertexS.spv vs_6_0)
+add_vk_hlsl_shader(Source/shaders/Ex4VS.hlsl Ex4VS.spv vs_6_0)
 add_vk_hlsl_shader(Source/shaders/Ex2PixelS.hlsl Ex2PixelS.spv ps_6_0)
+add_vk_hlsl_shader(Source/shaders/Ex4PS.hlsl Ex4PS.spv ps_6_0)
 
 add_executable(${PROJECT_NAME}
         Source/Globals.h
@@ -169,6 +172,8 @@ add_executable(${PROJECT_NAME}
         Source/vk/ModuleVulkan.h
         Source/vk/ModuleVKResources.cpp
         Source/vk/ModuleVKResources.h
+        Source/vk/utils/DDSTextureLoaderVk.cpp
+        Source/vk/utils/DDSTextureLoaderVk.h
 
         Source/exercises/Ex1Vk.cpp
         Source/exercises/Ex1Vk.h
@@ -185,6 +190,14 @@ add_executable(${PROJECT_NAME}
         Source/3rdParty/imgui-docking/backends/imgui_impl_vulkan.cpp
 
         ${VK_SPV_SHADERS}
+        Source/input/Keyboard.cpp
+        Source/input/Keyboard.h
+        Source/input/Mouse.cpp
+        Source/input/Mouse.h
+        Source/imgui/ImGuiVK.cpp
+        Source/imgui/ImGuiVK.h
+        #        Source/input/GamePad.cpp
+#        Source/input/GamePad.h
 
 )
 

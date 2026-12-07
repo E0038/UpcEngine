@@ -1,11 +1,12 @@
 #include "Ex2Vk.h"
 
 #include "Application.h"
+#include "SDL3/SDL_filesystem.h"
 #include "vk/ModuleVulkan.h"
 
 void Ex2Vk::createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk::ShaderModule &pixelShader) {
     //this is so versorse, I wonder if there is a better ways to implemented ...
-    auto vk3D= app->getModuleVk();
+    auto vk3D = app->getModuleVk();
     pipelineLayout = vk::raii::PipelineLayout(vk3D->getRaiiDevice(), vk::PipelineLayoutCreateInfo{});
 
     const vk::PipelineShaderStageCreateInfo shaderStages[] = {
@@ -113,7 +114,8 @@ void Ex2Vk::createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk
     graphicsPipeline = vk::raii::Pipeline(vk3D->getRaiiDevice(), nullptr, pipelineInfo);
 }
 
-void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, vk::ShaderModule &vertexShader,  vk::ShaderModule &pixelShader) {
+void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, vk::ShaderModule &vertexShader,
+                             vk::ShaderModule &pixelShader) {
     const char *basePath = SDL_GetBasePath();
     const std::string shaderDir = basePath != nullptr ? std::string(basePath) + "shaders/" : "shaders/";
 
@@ -124,9 +126,9 @@ void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, v
     pixelShader = vk3D->createShaderModule(pixelCode);
 
     const Vertex vertexData[3] = {
-        {-1.0f, -1.0f, 0.0f,1.0f,0.0f,0.0f}, // 0
-        {0.0f, 1.0f, 0.0f,0.0f,1.0f,0.0f}, // 1
-        {1.0f, -1.0f, 0.0f,0.0f,0.0f, 1.0f} // 2
+        {-1.0f, -1.0f, 0.0f, 1.0f, 0.0f, 0.0f}, // 0
+        {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f}, // 1
+        {1.0f, -1.0f, 0.0f, 0.0f, 0.0f, 1.0f} // 2
     };
     vertexBuffer = resources->createDefaultBuffer(vertexData, sizeof(vertexData), "Ex2VertexBuffer");
 }
@@ -228,4 +230,11 @@ void Ex2Vk::render() {
     commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
                                   vk::PipelineStageFlagBits::eBottomOfPipe,
                                   {}, {}, {}, barrier);
+}
+
+bool Ex2Vk::cleanUp() {
+    //fixme: custom buffer struc for VK are not ref counted So I have release them manually.
+    vertexBuffer.buffer.release();
+    vertexBuffer.memory.release();
+    return true;
 }
