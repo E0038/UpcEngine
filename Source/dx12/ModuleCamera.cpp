@@ -124,6 +124,10 @@ void ModuleCamera::update()
     mouseLastY = mouseState.y;
 }
 
+/**
+ * Move the camera to a target coordinate
+ * @param target coordinate to move camera to
+ */
 void ModuleCamera::moveAt(const Vector3& target)
 {
     position = target;

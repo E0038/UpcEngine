@@ -23,7 +23,7 @@ bool ModuleResources::init()
 ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, size_t size, const char* name) const
 {
     if (size == 0) size = sizeof(data);
-    ComPtr<ID3D12Resource> buffer = createEmptyDefaultBuffer(size, name);
+    ComPtr<ID3D12Resource> buffer = createEmptyUploadBuffer(size, name);
 
     BYTE* pData = nullptr;
     CD3DX12_RANGE readRange(0, 0);
@@ -35,7 +35,7 @@ ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, siz
 }
 
 
-ComPtr<ID3D12Resource> ModuleResources::createDefaultBuffer(const void* data, size_t size, const char* name)
+ComPtr<ID3D12Resource> ModuleResources::createDefaultBuffer(const void* data, size_t size, const char* name) const
 {
     if (size == 0) size = sizeof(data);
 
