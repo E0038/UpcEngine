@@ -5,8 +5,11 @@
 
 class Ex2Vk : public Module {
 public:
-    void createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
-                               const vk::raii::ShaderModule &pixelShader);
+    void createGraphicPipeline(const vk::ShaderModule &vertexShader,
+                               const vk::ShaderModule &pixelShader);
+
+    void createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, vk::ShaderModule &vertexShader,
+                          vk::ShaderModule &pixelShader);
 
     bool init() override;
 

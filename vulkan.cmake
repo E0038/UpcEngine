@@ -41,9 +41,14 @@ FetchContent_Declare(
         GIT_TAG        1.0.3
         GIT_SHALLOW    TRUE
 )
+include(FetchContent)
+FetchContent_Declare(vkdd
+        GIT_REPOSITORY https://github.com/qbart/vkdd
+        GIT_TAG master)
+FetchContent_MakeAvailable()
 
 # Populate dependencies
-FetchContent_MakeAvailable(SDL3 glm)
+FetchContent_MakeAvailable(SDL3 glm vkdd)
 
 # Resolve Vulkan/SDL before the Vulkan::cppm target below uses their variables
 # and imported targets (find_package must run before ${Vulkan_INCLUDE_DIR} is read).
@@ -157,7 +162,6 @@ add_executable(${PROJECT_NAME}
         Source/Globals.h
         Source/Globals.cpp
         Source/VkEngine.cpp # entry point
-
         Source/Application.h
         Source/Application.cpp
 
@@ -165,23 +169,30 @@ add_executable(${PROJECT_NAME}
         Source/vk/ModuleVulkan.h
         Source/vk/ModuleVKResources.cpp
         Source/vk/ModuleVKResources.h
+
         Source/exercises/Ex1Vk.cpp
         Source/exercises/Ex1Vk.h
+        Source/exercises/Ex2Vk.cpp
+        Source/exercises/Ex2Vk.h
+        Source/exercises/AssignmentVK1.cpp
+        Source/exercises/AssignmentVK1.h
+
         Source/3rdParty/imgui-docking/imgui.cpp
         Source/3rdParty/imgui-docking/imgui_draw.cpp
         Source/3rdParty/imgui-docking/imgui_tables.cpp
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_sdl3.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_vulkan.cpp
-        Source/exercises/Ex2Vk.cpp
-        Source/exercises/Ex2Vk.h
+
         ${VK_SPV_SHADERS}
+
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}
         SDL3::SDL3
         glm::glm
-        Vulkan::cppm)
+        Vulkan::cppm
+        vkdd::vkdd)
 
 target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers $<$<CONFIG:Release>: -O3 >)
 

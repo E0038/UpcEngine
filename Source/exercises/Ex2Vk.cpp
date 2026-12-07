@@ -3,8 +3,7 @@
 #include "Application.h"
 #include "vk/ModuleVulkan.h"
 
-void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
-                                  const vk::raii::ShaderModule &pixelShader) {
+void Ex2Vk::createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk::ShaderModule &pixelShader) {
     //this is so versorse, I wonder if there is a better ways to implemented ...
     auto vk3D= app->getModuleVk();
     pipelineLayout = vk::raii::PipelineLayout(vk3D->getRaiiDevice(), vk::PipelineLayoutCreateInfo{});
@@ -12,12 +11,12 @@ void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
     const vk::PipelineShaderStageCreateInfo shaderStages[] = {
         {
             .stage = vk::ShaderStageFlagBits::eVertex,
-            .module = *vertexShader,
+            .module = vertexShader,
             .pName = "main"
         },
         {
             .stage = vk::ShaderStageFlagBits::eFragment,
-            .module = *pixelShader,
+            .module = pixelShader,
             .pName = "main"
         }
     };
@@ -114,6 +113,24 @@ void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
     graphicsPipeline = vk::raii::Pipeline(vk3D->getRaiiDevice(), nullptr, pipelineInfo);
 }
 
+void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, vk::ShaderModule &vertexShader,  vk::ShaderModule &pixelShader) {
+    const char *basePath = SDL_GetBasePath();
+    const std::string shaderDir = basePath != nullptr ? std::string(basePath) + "shaders/" : "shaders/";
+
+    const std::vector<char> vertexCode = ModuleVulkan::readFile(shaderDir + "ex2VertexS.spv");
+    const std::vector<char> pixelCode = ModuleVulkan::readFile(shaderDir + "Ex2PixelS.spv");
+
+    vertexShader = vk3D->createShaderModule(vertexCode);
+    pixelShader = vk3D->createShaderModule(pixelCode);
+
+    const Vertex vertexData[3] = {
+        {-1.0f, -1.0f, 0.0f,1.0f,0.0f,0.0f}, // 0
+        {0.0f, 1.0f, 0.0f,0.0f,1.0f,0.0f}, // 1
+        {1.0f, -1.0f, 0.0f,0.0f,0.0f, 1.0f} // 2
+    };
+    vertexBuffer = resources->createDefaultBuffer(vertexData, sizeof(vertexData), "Ex2VertexBuffer");
+}
+
 bool Ex2Vk::init() {
     auto *vk3D = app->getModuleVk();
     auto *resources = app->getVKResource();
@@ -124,21 +141,9 @@ bool Ex2Vk::init() {
 
     try {
         // Resolve the shaders relative to the executable.
-        const char *basePath = SDL_GetBasePath();
-        const std::string shaderDir = basePath != nullptr ? std::string(basePath) + "shaders/" : "shaders/";
-
-        const std::vector<char> vertexCode = ModuleVulkan::readFile(shaderDir + "ex2VertexS.spv");
-        const std::vector<char> pixelCode = ModuleVulkan::readFile(shaderDir + "Ex2PixelS.spv");
-
-        const vk::raii::ShaderModule vertexShader = vk3D->createShaderModule(vertexCode);
-        const vk::raii::ShaderModule pixelShader = vk3D->createShaderModule(pixelCode);
-
-        const Vertex vertexData[3] = {
-            {-1.0f, -1.0f, 0.0f,1.0f,0.0f,0.0f}, // 0
-            {0.0f, 1.0f, 0.0f,0.0f,1.0f,0.0f}, // 1
-            {1.0f, -1.0f, 0.0f,0.0f,0.0f, 1.0f} // 2
-        };
-        vertexBuffer = resources->createDefaultBuffer(vertexData, sizeof(vertexData), "Ex2VertexBuffer");
+        vk::ShaderModule vertexShader;
+        vk::ShaderModule pixelShader;
+        createVertexData(vk3D, resources, vertexShader, pixelShader);
 
         createGraphicPipeline(vertexShader, pixelShader);
         return true;
