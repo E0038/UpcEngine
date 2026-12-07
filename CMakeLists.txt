@@ -25,6 +25,8 @@ set_source_files_properties(Source/shaders/Ex3ContantS.hlsl PROPERTIES VS_SHADER
 set_source_files_properties(Source/shaders/Ex4PS.hlsl PROPERTIES VS_SHADER_TYPE "Pixel")
 set_source_files_properties(Source/shaders/Ex4VS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
 
+OPTION(FORCE_VULKAN "Force vulkan build on window" OFF) # Disabled by default
+
 if(WIN32 AND NOT FORCE_VULKAN)
     include(d3d12.cmake)
 else()
