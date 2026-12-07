@@ -7,6 +7,7 @@ class ModuleVulkan;
 
 class ModuleVKResources : public Module {
 public:
+    //todo: maybe move this a sperated header
     struct Buffer {
         // The memory must be declared before the buffer so the buffer is
         // destroyed (and move-assigned) before the memory it is bound to.

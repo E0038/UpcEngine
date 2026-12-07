@@ -33,11 +33,21 @@ void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
         .format = vk::Format::eR32G32B32Sfloat,
         .offset = 0
     };
+    const vk::VertexInputAttributeDescription vertexColorAttribute{
+        .location = 1,
+        .binding = 0,
+        .format = vk::Format::eR32G32B32Sfloat,
+        .offset = 12 // 3 floats of position (vec3) come first, then 3 floats of color
+    };
+    const vk::VertexInputAttributeDescription vertexAttributes[] = {
+        vertexAttribute,
+        vertexColorAttribute
+    };
     const vk::PipelineVertexInputStateCreateInfo vertexInput{
         .vertexBindingDescriptionCount = 1,
         .pVertexBindingDescriptions = &vertexBinding,
-        .vertexAttributeDescriptionCount = 1,
-        .pVertexAttributeDescriptions = &vertexAttribute
+        .vertexAttributeDescriptionCount = 2,
+        .pVertexAttributeDescriptions = vertexAttributes
     };
 
     const vk::PipelineInputAssemblyStateCreateInfo inputAssembly{
@@ -68,7 +78,8 @@ void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
         .lineWidth = 1.0f
     };
     const vk::PipelineMultisampleStateCreateInfo multisampling{
-        .rasterizationSamples = vk::SampleCountFlagBits::e1
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+        .sampleShadingEnable = vk::False,
     };
     const vk::PipelineColorBlendAttachmentState colorBlendAttachment{
         .blendEnable = vk::False,
@@ -104,9 +115,9 @@ void Ex2Vk::createGraphicPipeline(const vk::raii::ShaderModule &vertexShader,
 }
 
 bool Ex2Vk::init() {
-    auto *vk = app->getModuleVk();
+    auto *vk3D = app->getModuleVk();
     auto *resources = app->getVKResource();
-    if (vk == nullptr || resources == nullptr) {
+    if (vk3D == nullptr || resources == nullptr) {
         LOG_ERROR("Ex2Vk", "ModuleVulkan or ModuleVKResources is not available");
         return false;
     }
@@ -119,13 +130,13 @@ bool Ex2Vk::init() {
         const std::vector<char> vertexCode = ModuleVulkan::readFile(shaderDir + "ex2VertexS.spv");
         const std::vector<char> pixelCode = ModuleVulkan::readFile(shaderDir + "Ex2PixelS.spv");
 
-        const vk::raii::ShaderModule vertexShader = vk->createShaderModule(vertexCode);
-        const vk::raii::ShaderModule pixelShader = vk->createShaderModule(pixelCode);
+        const vk::raii::ShaderModule vertexShader = vk3D->createShaderModule(vertexCode);
+        const vk::raii::ShaderModule pixelShader = vk3D->createShaderModule(pixelCode);
 
         const Vertex vertexData[3] = {
-            {-1.0f, -1.0f, 0.0f}, // 0
-            {0.0f, 1.0f, 0.0f}, // 1
-            {1.0f, -1.0f, 0.0f} // 2
+            {-1.0f, -1.0f, 0.0f,1.0f,0.0f,0.0f}, // 0
+            {0.0f, 1.0f, 0.0f,0.0f,1.0f,0.0f}, // 1
+            {1.0f, -1.0f, 0.0f,0.0f,0.0f, 1.0f} // 2
         };
         vertexBuffer = resources->createDefaultBuffer(vertexData, sizeof(vertexData), "Ex2VertexBuffer");
 

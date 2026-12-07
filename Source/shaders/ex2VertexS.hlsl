@@ -1,4 +1,13 @@
-float4 main(float3 pos : MY_POSITION ) : SV_POSITION
+struct VSOut
 {
-    return float4(pos, 1.0);
+    float4 pos : SV_POSITION;
+    float3 color : MY_COLOR;
+};
+
+VSOut main(float3 pos : MY_POSITION, float3 color : MY_COLOR)
+{
+    VSOut o;
+    o.pos = float4(pos, 1.0);
+    o.color = color;
+    return o;
 }

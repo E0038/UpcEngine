@@ -15,6 +15,7 @@ public:
 private:
     struct Vertex {
         float x, y, z;
+        float r, g, b;   // per-vertex color
     };
 
     ModuleVKResources::Buffer vertexBuffer;
