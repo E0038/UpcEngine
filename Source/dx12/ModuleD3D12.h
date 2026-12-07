@@ -24,6 +24,7 @@ public:
     bool cleanUp() override;
     [[nodiscard]] HWND getHWnd() const { return hWnd; }
     [[nodiscard]] IDXGISwapChain4* getSwapChain() const { return swapChain.Get(); }
+    [[nodiscard]] IDXGIAdapter4* getAdapter() const { return adapter.Get(); }
     [[nodiscard]] ID3D12Device5* getDevice() const { return device.Get(); }
     [[nodiscard]] ID3D12GraphicsCommandList* getCommandList() const { return commandList.Get(); }
 
