@@ -7,10 +7,11 @@
 // http://go.microsoft.com/fwlink/?LinkId=248929
 // http://go.microsoft.com/fwlink/?LinkID=615561
 //--------------------------------------------------------------------------------------
-
 #pragma once
-#include "../Globals.h"
-#if !defined(USING_XINPUT) && !defined(USING_GAMEINPUT) && !defined(USING_COREWINDOW)
+#if defined(USING_SDL)
+// SDL3 backend selected explicitly (multiplatform input path).
+#include "SDL3/SDL.h"
+#elif !defined(USING_XINPUT) && !defined(USING_GAMEINPUT) && !defined(USING_COREWINDOW)
 
 #ifdef _GAMING_DESKTOP
 #include <grdk.h>
@@ -38,8 +39,7 @@ namespace ABI { namespace Windows { namespace UI { namespace Core { struct ICore
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunknown-pragmas"
 #endif
-
-
+#ifndef USING_SDL
 namespace DirectX
 {
     class Mouse
@@ -123,6 +123,13 @@ namespace DirectX
         bool __cdecl IsVisible() const noexcept;
         void __cdecl SetVisible(bool visible);
 
+    #if defined(USING_SDL)
+        // SDL backend: the window is an SDL_Window.
+        void SetWindow(SDL_Window *window);
+        // SDL backend: feed a scroll wheel delta (SDL_EVENT_MOUSE_WHEEL).
+        void ProcessScroll(int delta);
+        #endif
+
     #ifdef USING_COREWINDOW
         void __cdecl SetWindow(ABI::Windows::UI::Core::ICoreWindow* window);
     #ifdef __cplusplus_winrt
@@ -163,4 +170,94 @@ namespace DirectX
 
 #ifdef __clang__
 #pragma clang diagnostic pop
+#endif
+#else
+class Mouse
+    {
+    public:
+        Mouse() noexcept(false);
+
+        Mouse(Mouse&&) noexcept;
+        Mouse& operator= (Mouse&&) noexcept;
+
+    //process SDL event related to Mouse
+        void processMouseEvent(const SDL_Event & event);
+
+        // SDL backend: attach the window used for relative mouse mode / cursor visibility.
+        void SetWindow(SDL_Window *window);
+
+        Mouse(Mouse const&) = delete;
+        Mouse& operator=(Mouse const&) = delete;
+
+        virtual ~Mouse();
+
+        enum Mode
+        {
+            MODE_ABSOLUTE = 0,
+            MODE_RELATIVE,
+        };
+
+        struct State
+        {
+            bool    leftButton;
+            bool    middleButton;
+            bool    rightButton;
+            bool    xButton1;
+            bool    xButton2;
+            int     x;
+            int     y;
+            int     scrollWheelValue;
+            Mode    positionMode;
+        };
+
+        class ButtonStateTracker
+        {
+        public:
+            enum ButtonState
+            {
+                UP = 0,         // Button is up
+                HELD = 1,       // Button is held down
+                RELEASED = 2,   // Button was just released
+                PRESSED = 3,    // Buton was just pressed
+            };
+
+            ButtonState leftButton;
+            ButtonState middleButton;
+            ButtonState rightButton;
+            ButtonState xButton1;
+            ButtonState xButton2;
+
+            ButtonStateTracker()  noexcept  { Reset(); }
+
+            void  Update(const State& state) noexcept;
+            void  Reset() noexcept;
+            [[nodiscard]] State GetLastState() const noexcept { return lastState; }
+
+        private:
+            State lastState{};
+        };
+
+        // Retrieve the current state of the mouse
+        [[nodiscard]] State GetState() const;
+
+        // Resets the accumulated scroll wheel value
+        void ResetScrollWheelValue() noexcept;
+        void SetMode(Mode mode);
+        void EndOfInputFrame() noexcept;
+        [[nodiscard]] bool IsConnected() const;
+        [[nodiscard]] bool IsVisible() const noexcept;
+        void SetVisible(bool visible);
+
+        // SDL backend: feed a scroll wheel delta (SDL_EVENT_MOUSE_WHEEL).
+        void ProcessScroll(int delta);
+
+        // Singleton
+        static Mouse& Get();
+
+    private:
+        // Private implementation.
+        class Impl;
+
+        std::unique_ptr<Impl> pImpl;
+    };
 #endif

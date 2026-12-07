@@ -1,11 +1,12 @@
 #include "Globals.h"
-#include <memory>
+#include "SDL3/SDL.h"
+#include "SDL3/SDL_video.h"
+#include "SDL3/SDL_vulkan.h"
 #include "imgui.h"
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_vulkan.h"
-#define GLFW_INCLUDE_NONE
-#define GLFW_INCLUDE_VULKAN
-
+#include "input/Keyboard.h"
+#include "input/Mouse.h"
 #include "vk/ModuleVulkan.h"
 #ifdef IMGUI_IMPL_VULKAN_USE_VOLK
 #define VOLK_IMPLEMENTATION
@@ -20,7 +21,6 @@ Application *app = nullptr;
 bool processEvents() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        app->setSDLEvent(event);
         switch (event.type) {
             case SDL_EVENT_TERMINATING:
             case SDL_EVENT_WINDOW_DESTROYED:
@@ -28,13 +28,19 @@ bool processEvents() {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 LOG_INFO("App", "Quit event received - user closed window");
                 return false;
-
-            case SDL_EVENT_KEY_DOWN:
-                //todo impl input
+            case SDL_EVENT_MOUSE_WHEEL:
+            case SDL_EVENT_MOUSE_MOTION:
+            case SDL_EVENT_MOUSE_ADDED:
+            case SDL_EVENT_MOUSE_REMOVED:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                Mouse::Get().processMouseEvent(event);
                 break;
-
             case SDL_EVENT_WINDOW_RESIZED:
             case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+            case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
                 app->getModuleVk()->resize();
                 break;
 
@@ -44,6 +50,7 @@ bool processEvents() {
 
             case SDL_EVENT_WINDOW_RESTORED:
                 app->setPaused(false);
+                app->getModuleVk()->resize();
                 break;
             default:
                 break;
@@ -63,7 +70,12 @@ int main(int argc, char *argv[]) {
         }
 
         bool processMsg = true;
-        //todo process more inputs
+        // SDL input singletons live for the duration of the main loop.
+        Keyboard keyboard;
+        Mouse mouse;
+        //todo: maybe move singletons to ModuleInput
+        mouse.SetWindow(app->getModuleVk()->getWindow());
+
         while (processMsg) {
             processMsg = processEvents();
             app->update();

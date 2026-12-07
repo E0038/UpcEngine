@@ -10,7 +10,9 @@
 
 #pragma once
 
-#if !defined(USING_XINPUT) && !defined(USING_GAMEINPUT) && !defined(USING_WINDOWS_GAMING_INPUT)
+#if defined(USING_SDL)
+// SDL3 backend selected explicitly (multiplatform input path).
+#elif !defined(USING_XINPUT) && !defined(USING_GAMEINPUT) && !defined(USING_WINDOWS_GAMING_INPUT)
 
 #ifdef _GAMING_DESKTOP
 #include <grdk.h>
@@ -55,6 +57,231 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunknown-pragmas"
 #endif
+
+#ifdef USING_SDL
+
+class GamePad
+    {
+    public:
+        GamePad() noexcept(false);
+
+        GamePad(GamePad&&) noexcept;
+        GamePad& operator= (GamePad&&) noexcept;
+
+        GamePad(GamePad const&) = delete;
+        GamePad& operator=(GamePad const&) = delete;
+
+        virtual ~GamePad();
+
+        static constexpr int MAX_PLAYER_COUNT = 2;// we only want support for 2
+        static constexpr int c_MostRecent = -1;
+        static constexpr int c_MergedInput = -2;
+
+        enum DeadZone
+        {
+            DEAD_ZONE_INDEPENDENT_AXES = 0,
+            DEAD_ZONE_CIRCULAR,
+            DEAD_ZONE_NONE,
+        };
+
+        struct Buttons
+        {
+            bool a;
+            bool b;
+            bool x;
+            bool y;
+            bool leftStick;
+            bool rightStick;
+            bool leftShoulder;
+            bool rightShoulder;
+            union
+            {
+                bool back;
+                bool view;
+            };
+            union
+            {
+                bool start;
+                bool menu;
+            };
+        };
+
+        struct DPad
+        {
+            bool up;
+            bool down;
+            bool right;
+            bool left;
+        };
+
+        struct ThumbSticks
+        {
+            float leftX;
+            float leftY;
+            float rightX;
+            float rightY;
+        };
+
+        struct Triggers
+        {
+            float left;
+            float right;
+        };
+
+        struct State
+        {
+            bool        connected;
+            uint64_t    packet;
+            Buttons     buttons;
+            DPad        dpad;
+            ThumbSticks thumbSticks;
+            Triggers    triggers;
+
+            [[nodiscard]] bool  IsConnected() const noexcept { return connected; }
+            [[nodiscard]] bool IsAPressed() const noexcept { return buttons.a; }
+            [[nodiscard]] bool IsBPressed() const noexcept { return buttons.b; }
+            [[nodiscard]] bool IsXPressed() const noexcept { return buttons.x; }
+            [[nodiscard]] bool IsYPressed() const noexcept { return buttons.y; }
+            [[nodiscard]] bool IsLeftStickPressed() const noexcept { return buttons.leftStick; }
+            [[nodiscard]] bool IsRightStickPressed() const noexcept { return buttons.rightStick; }
+            [[nodiscard]] bool IsLeftShoulderPressed() const noexcept { return buttons.leftShoulder; }
+            [[nodiscard]] bool IsRightShoulderPressed() const noexcept { return buttons.rightShoulder; }
+            [[nodiscard]] bool IsBackPressed() const noexcept { return buttons.back; }
+            [[nodiscard]] bool IsViewPressed() const noexcept { return buttons.view; }
+            [[nodiscard]] bool IsStartPressed() const noexcept { return buttons.start; }
+            [[nodiscard]] bool IsMenuPressed() const noexcept { return buttons.menu; }
+            [[nodiscard]] bool IsDPadDownPressed() const noexcept { return dpad.down; }
+            [[nodiscard]] bool IsDPadUpPressed() const noexcept { return dpad.up; }
+            [[nodiscard]] bool IsDPadLeftPressed() const noexcept { return dpad.left; }
+            [[nodiscard]] bool IsDPadRightPressed() const noexcept { return dpad.right; }
+            [[nodiscard]] bool IsLeftThumbStickUp() const noexcept { return (thumbSticks.leftY > 0.5f) != 0; }
+            [[nodiscard]] bool IsLeftThumbStickDown() const noexcept { return (thumbSticks.leftY < -0.5f) != 0; }
+            [[nodiscard]] bool IsLeftThumbStickLeft() const noexcept { return (thumbSticks.leftX < -0.5f) != 0; }
+            [[nodiscard]] bool IsLeftThumbStickRight() const noexcept { return (thumbSticks.leftX > 0.5f) != 0; }
+            [[nodiscard]] bool IsRightThumbStickUp() const noexcept { return (thumbSticks.rightY > 0.5f) != 0; }
+            [[nodiscard]] bool IsRightThumbStickDown() const noexcept { return (thumbSticks.rightY < -0.5f) != 0; }
+            [[nodiscard]] bool IsRightThumbStickLeft() const noexcept { return (thumbSticks.rightX < -0.5f) != 0; }
+            [[nodiscard]] bool IsRightThumbStickRight() const noexcept { return (thumbSticks.rightX > 0.5f) != 0; }
+            [[nodiscard]] bool IsLeftTriggerPressed() const noexcept { return (triggers.left > 0.5f) != 0; }
+            [[nodiscard]] bool IsRightTriggerPressed() const noexcept { return (triggers.right > 0.5f) != 0; }
+        };
+
+        struct Capabilities
+        {
+            enum Type
+            {
+                UNKNOWN = 0,
+                GAMEPAD,
+                WHEEL,
+                ARCADE_STICK,
+                FLIGHT_STICK,
+                DANCE_PAD,
+                GUITAR,
+                GUITAR_ALTERNATE,
+                DRUM_KIT,
+                GUITAR_BASS = 11,
+                ARCADE_PAD = 19,
+            };
+
+            bool                connected;
+            Type                gamepadType;
+            uint64_t            id;
+            uint16_t            vid;
+            uint16_t            pid;
+
+            Capabilities() noexcept : connected(false), gamepadType(UNKNOWN), id{}, vid(0), pid(0) {}
+
+            [[nodiscard]] bool IsConnected() const noexcept { return connected; }
+        };
+
+        class ButtonStateTracker
+        {
+        public:
+            enum ButtonState
+            {
+                UP = 0,         // Button is up
+                HELD = 1,       // Button is held down
+                RELEASED = 2,   // Button was just released
+                PRESSED = 3,    // Buton was just pressed
+            };
+
+            ButtonState a;
+            ButtonState b;
+            ButtonState x;
+            ButtonState y;
+
+            ButtonState leftStick;
+            ButtonState rightStick;
+
+            ButtonState leftShoulder;
+            ButtonState rightShoulder;
+
+            union
+            {
+                ButtonState back;
+                ButtonState view;
+            };
+
+            union
+            {
+                ButtonState start;
+                ButtonState menu;
+            };
+
+            ButtonState dpadUp;
+            ButtonState dpadDown;
+            ButtonState dpadLeft;
+            ButtonState dpadRight;
+
+            ButtonState leftStickUp;
+            ButtonState leftStickDown;
+            ButtonState leftStickLeft;
+            ButtonState leftStickRight;
+
+            ButtonState rightStickUp;
+            ButtonState rightStickDown;
+            ButtonState rightStickLeft;
+            ButtonState rightStickRight;
+
+            ButtonState leftTrigger;
+            ButtonState rightTrigger;
+
+        #pragma prefast(suppress: 26495, "Reset() performs the initialization")
+            ButtonStateTracker() noexcept { Reset(); }
+
+            void Update(const State& state) noexcept;
+
+            void Reset() noexcept;
+
+            State GetLastState() const noexcept { return lastState; }
+
+        private:
+            State lastState;
+        };
+
+        // Retrieve the current state of the gamepad of the associated player index
+        State GetState(int player, DeadZone deadZoneMode = DEAD_ZONE_INDEPENDENT_AXES);
+
+        // Retrieve the current capabilities of the gamepad of the associated player index
+        Capabilities GetCapabilities(int player);
+
+        // Set the vibration motor speeds of the gamepad
+        bool SetVibration(int player, float leftMotor, float rightMotor, float leftTrigger = 0.f, float rightTrigger = 0.f) noexcept;
+
+        // Handle suspending/resuming
+        void Suspend() noexcept;
+        void Resume() noexcept;
+
+        // Singleton
+        static GamePad& Get();
+
+    private:
+        // Private implementation.
+        class Impl;
+
+        std::unique_ptr<Impl> pImpl;
+    };
+#else
 
 
 namespace DirectX
@@ -317,4 +544,5 @@ namespace DirectX
 
 #ifdef __clang__
 #pragma clang diagnostic pop
+#endif
 #endif

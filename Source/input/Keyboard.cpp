@@ -9,13 +9,17 @@
 //--------------------------------------------------------------------------------------
 
 #include "Globals.h"
-#include "Keyboard.h"
-
-#include "input/PlatformHelpers.h"
+#include "input/Keyboard.h"
 
 #include <stdexcept>
 
+#ifndef USING_SDL
+#include "PlatformHelpers.h"
 using namespace DirectX;
+#else
+#include "SDL3/SDL_scancode.h"
+#include "SDL3/SDL_keyboard.h"
+#endif
 
 static_assert(sizeof(Keyboard::State) == (256 / 8), "Size mismatch for State");
 
@@ -46,11 +50,203 @@ namespace
         const unsigned int bf = 1u << (key & 0x1f);
         ptr[(key >> 5)] &= ~bf;
     }
+
+    // Translate an SDL scancode into the DirectX-style key code used by Keyboard::State.
+    inline Keyboard::Keys SDLScancodeToKey(SDL_Scancode scancode) noexcept
+    {
+        const int sc = static_cast<int>(scancode);
+
+        // Letters A-Z: SDL_SCANCODE_A (4) .. SDL_SCANCODE_Z (29) -> VK A (0x41) .. VK Z (0x5A)
+        if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z)
+        {
+            return static_cast<Keyboard::Keys>(sc + 61);
+        }
+
+        // Digits: SDL_SCANCODE_1 (30) .. SDL_SCANCODE_9 (38) -> D1..D9, SDL_SCANCODE_0 (39) -> D0
+        if (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_9)
+        {
+            return static_cast<Keyboard::Keys>(0x30 + (sc - static_cast<int>(SDL_SCANCODE_1) + 1));
+        }
+        if (scancode == SDL_SCANCODE_0)
+        {
+            return Keyboard::Keys::D0;
+        }
+
+        // F1..F24: SDL_SCANCODE_F1 (58) .. SDL_SCANCODE_F24 (115) -> VK F1 (0x70) .. VK F24 (0x87)
+        if (scancode >= SDL_SCANCODE_F1 && scancode <= SDL_SCANCODE_F24)
+        {
+            return static_cast<Keyboard::Keys>(0x70 + (sc - static_cast<int>(SDL_SCANCODE_F1)));
+        }
+
+        // Keypad digits: SDL_SCANCODE_KP_1 (89) .. SDL_SCANCODE_KP_9 (97) -> VK_NUMPAD1..9
+        if (scancode >= SDL_SCANCODE_KP_1 && scancode <= SDL_SCANCODE_KP_9)
+        {
+            return static_cast<Keyboard::Keys>(0x60 + (sc - static_cast<int>(SDL_SCANCODE_KP_1) + 1));
+        }
+
+        switch (scancode)
+        {
+            case SDL_SCANCODE_BACKSPACE: return Keyboard::Keys::Back;
+            case SDL_SCANCODE_TAB: return Keyboard::Keys::Tab;
+            case SDL_SCANCODE_RETURN:
+            case SDL_SCANCODE_KP_ENTER:
+            case SDL_SCANCODE_RETURN2: return Keyboard::Keys::Enter;
+            case SDL_SCANCODE_ESCAPE: return Keyboard::Keys::Escape;
+            case SDL_SCANCODE_SPACE: return Keyboard::Keys::Space;
+            case SDL_SCANCODE_CAPSLOCK: return Keyboard::Keys::CapsLock;
+            case SDL_SCANCODE_SCROLLLOCK: return Keyboard::Keys::Scroll;
+            case SDL_SCANCODE_NUMLOCKCLEAR: return Keyboard::Keys::NumLock;
+            case SDL_SCANCODE_PAUSE: return Keyboard::Keys::Pause;
+            case SDL_SCANCODE_PRINTSCREEN:
+            case SDL_SCANCODE_SYSREQ: return Keyboard::Keys::PrintScreen;
+            case SDL_SCANCODE_INSERT: return Keyboard::Keys::Insert;
+            case SDL_SCANCODE_DELETE: return Keyboard::Keys::Delete;
+            case SDL_SCANCODE_HOME: return Keyboard::Keys::Home;
+            case SDL_SCANCODE_END: return Keyboard::Keys::End;
+            case SDL_SCANCODE_PAGEUP:
+            case SDL_SCANCODE_PRIOR: return Keyboard::Keys::PageUp;
+            case SDL_SCANCODE_PAGEDOWN: return Keyboard::Keys::PageDown;
+            case SDL_SCANCODE_UP: return Keyboard::Keys::Up;
+            case SDL_SCANCODE_DOWN: return Keyboard::Keys::Down;
+            case SDL_SCANCODE_LEFT: return Keyboard::Keys::Left;
+            case SDL_SCANCODE_RIGHT: return Keyboard::Keys::Right;
+            case SDL_SCANCODE_SELECT: return Keyboard::Keys::Select;
+            case SDL_SCANCODE_EXECUTE: return Keyboard::Keys::Execute;
+            case SDL_SCANCODE_HELP: return Keyboard::Keys::Help;
+
+            // Punctuation
+            case SDL_SCANCODE_MINUS: return Keyboard::Keys::OemMinus;
+            case SDL_SCANCODE_EQUALS: return Keyboard::Keys::OemPlus;
+            case SDL_SCANCODE_LEFTBRACKET: return Keyboard::Keys::OemOpenBrackets;
+            case SDL_SCANCODE_RIGHTBRACKET: return Keyboard::Keys::OemCloseBrackets;
+            case SDL_SCANCODE_BACKSLASH: return Keyboard::Keys::OemPipe;
+            case SDL_SCANCODE_NONUSBACKSLASH: return Keyboard::Keys::OemBackslash;
+            case SDL_SCANCODE_SEMICOLON: return Keyboard::Keys::OemSemicolon;
+            case SDL_SCANCODE_APOSTROPHE: return Keyboard::Keys::OemQuotes;
+            case SDL_SCANCODE_GRAVE: return Keyboard::Keys::OemTilde;
+            case SDL_SCANCODE_COMMA: return Keyboard::Keys::OemComma;
+            case SDL_SCANCODE_PERIOD: return Keyboard::Keys::OemPeriod;
+            case SDL_SCANCODE_SLASH: return Keyboard::Keys::OemQuestion;
+
+            // Keypad
+            case SDL_SCANCODE_KP_0: return Keyboard::Keys::NumPad0;
+            case SDL_SCANCODE_KP_DIVIDE: return Keyboard::Keys::Divide;
+            case SDL_SCANCODE_KP_MULTIPLY: return Keyboard::Keys::Multiply;
+            case SDL_SCANCODE_KP_MINUS: return Keyboard::Keys::Subtract;
+            case SDL_SCANCODE_KP_PLUS: return Keyboard::Keys::Add;
+            case SDL_SCANCODE_KP_PERIOD:
+            case SDL_SCANCODE_KP_DECIMAL: return Keyboard::Keys::Decimal;
+            case SDL_SCANCODE_SEPARATOR: return Keyboard::Keys::Separator;
+
+            // Modifiers
+            case SDL_SCANCODE_LSHIFT: return Keyboard::Keys::LeftShift;
+            case SDL_SCANCODE_RSHIFT: return Keyboard::Keys::RightShift;
+            case SDL_SCANCODE_LCTRL: return Keyboard::Keys::LeftControl;
+            case SDL_SCANCODE_RCTRL: return Keyboard::Keys::RightControl;
+            case SDL_SCANCODE_LALT: return Keyboard::Keys::LeftAlt;
+            case SDL_SCANCODE_RALT: return Keyboard::Keys::RightAlt;
+            case SDL_SCANCODE_LGUI: return Keyboard::Keys::LeftWindows;
+            case SDL_SCANCODE_RGUI: return Keyboard::Keys::RightWindows;
+            case SDL_SCANCODE_APPLICATION:
+            case SDL_SCANCODE_MENU: return Keyboard::Keys::Apps;
+
+            // Media / browser keys
+            case SDL_SCANCODE_MUTE: return Keyboard::Keys::VolumeMute;
+            case SDL_SCANCODE_VOLUMEDOWN: return Keyboard::Keys::VolumeDown;
+            case SDL_SCANCODE_VOLUMEUP: return Keyboard::Keys::VolumeUp;
+            case SDL_SCANCODE_MEDIA_NEXT_TRACK: return Keyboard::Keys::MediaNextTrack;
+            case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: return Keyboard::Keys::MediaPreviousTrack;
+            case SDL_SCANCODE_MEDIA_STOP: return Keyboard::Keys::MediaStop;
+            case SDL_SCANCODE_MEDIA_PLAY_PAUSE:
+            case SDL_SCANCODE_MEDIA_PLAY: return Keyboard::Keys::MediaPlayPause;
+            case SDL_SCANCODE_MEDIA_SELECT: return Keyboard::Keys::SelectMedia;
+            case SDL_SCANCODE_AC_BACK: return Keyboard::Keys::BrowserBack;
+            case SDL_SCANCODE_AC_FORWARD: return Keyboard::Keys::BrowserForward;
+            case SDL_SCANCODE_AC_REFRESH: return Keyboard::Keys::BrowserRefresh;
+            case SDL_SCANCODE_AC_STOP: return Keyboard::Keys::BrowserStop;
+            case SDL_SCANCODE_AC_SEARCH: return Keyboard::Keys::BrowserSearch;
+            case SDL_SCANCODE_AC_BOOKMARKS: return Keyboard::Keys::BrowserFavorites;
+            case SDL_SCANCODE_AC_HOME: return Keyboard::Keys::BrowserHome;
+            case SDL_SCANCODE_SLEEP: return Keyboard::Keys::Sleep;
+
+            default: return Keyboard::Keys::None;
+        }
+    }
 }
 
 
 #pragma region Implementations
-#ifdef USING_GAMEINPUT
+#if defined(USING_SDL)
+
+//======================================================================================
+// SDL3 keyboard implementation
+//======================================================================================
+
+class Keyboard::Impl
+{
+public:
+    explicit Impl(Keyboard* owner) :
+        mOwner(owner)
+    {
+        if (s_keyboard)
+        {
+            throw std::logic_error("Keyboard is a singleton");
+        }
+
+        s_keyboard = this;
+    }
+
+    Impl(Impl&&) = default;
+    Impl& operator= (Impl&&) = default;
+
+    Impl(Impl const&) = delete;
+    Impl& operator= (Impl const&) = delete;
+
+    ~Impl()
+    {
+        s_keyboard = nullptr;
+    }
+
+    void GetState(State& state) const
+    {
+        state = {};
+
+        int numkeys = 0;
+        const bool* keyStates = SDL_GetKeyboardState(&numkeys);
+        if (keyStates == nullptr)
+            return;
+
+        for (int sc = 0; sc < numkeys; ++sc)
+        {
+            if (!keyStates[sc])
+                continue;
+
+            const Keys key = SDLScancodeToKey(static_cast<SDL_Scancode>(sc));
+            if (key != Keys::None)
+            {
+                KeyDown(static_cast<int>(key), state);
+            }
+        }
+    }
+
+    void Reset() noexcept
+    {
+        SDL_ResetKeyboard();
+    }
+
+    bool IsConnected() const
+    {
+        return SDL_HasKeyboard();
+    }
+
+    Keyboard*   mOwner;
+
+    static Keyboard::Impl* s_keyboard;
+};
+
+Keyboard::Impl* Keyboard::Impl::s_keyboard = nullptr;
+
+#elif defined(USING_GAMEINPUT)
 
 #include <GameInput.h>
 

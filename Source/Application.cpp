@@ -6,12 +6,14 @@
 #ifdef DRIVER_3D_VK
 #include "vk/ModuleVulkan.h"
 #include "vk/ModuleVKResources.h"
+#include "exercises/AssignmentVK1.h"
 #include "exercises/Ex2Vk.h"
 
 Application::Application([[maybe_unused]] int argc, [[maybe_unused]] char **argv) : tickList(), tickIndex(0) {
     modules.push_back(vk = new ModuleVulkan());
     modules.push_back(vk_resources = new ModuleVKResources());
     modules.push_back(new Ex2Vk());
+    // modules.push_back(new AssignmentVK1());
 }
 
 #elifdef DRIVER_3D_DX12

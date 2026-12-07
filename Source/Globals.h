@@ -11,11 +11,8 @@
 #define APP_VERSION_MINOR 0
 #define APP_VERSION_PATCH 0
 constexpr std::string APP_VERSION_STRING = "1.0.0";
-#ifdef WIN32
+#ifdef DRIVER_3D_DX12
 //directx12 globals
-#ifndef DRIVER_3D_DX12
-#define DRIVER_3D_DX12
-#endif
 #ifdef _DEBUG
 #define USE_PIX 1
 #else
@@ -68,9 +65,6 @@ inline size_t alignUp(size_t value, size_t alignment)
 #else
 //vk globals
 #include <assert.h>
-#ifndef DRIVER_3D_VK
-#define DRIVER_3D_VK
-#endif
 #include <vulkan/vulkan.hpp>
 #if defined(__INTELLISENSE__) || !defined(USE_CPP20_MODULES)
 #include <vulkan/vulkan_raii.hpp>
@@ -78,16 +72,18 @@ inline size_t alignUp(size_t value, size_t alignment)
 import vulkan;
 #endif
 
-// SDL3 includes
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_video.h>
-#include <SDL3/SDL_vulkan.h>
 // GLM mathematics library
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+//type aliases to match dx12 ones
+typedef glm::mat4x4 Matrix;
+typedef glm::vec2 Vector2;
+typedef glm::vec3 Vector3;
+typedef glm::vec4 Vector4;
+typedef glm::quat Quaternion;
 
 #endif
 #include "util/debug_system.h"

@@ -8,17 +8,235 @@
 // http://go.microsoft.com/fwlink/?LinkID=615561
 //--------------------------------------------------------------------------------------
 #include "Globals.h"
-#include "Mouse.h"
+#include "input/Mouse.h"
 
-#include "input/PlatformHelpers.h"
+#ifndef USING_SDL
+#include "PlatformHelpers.h"
+using namespace DirectX;
+#else
+#include "SDL3/SDL.h"
+#include "SDL3/SDL_events.h"
+#endif
 
 #include <stdexcept>
 #include <system_error>
 
-using namespace DirectX;
-
 #pragma region Implementations
-#ifdef USING_GAMEINPUT
+#if defined(USING_SDL)
+
+//======================================================================================
+// SDL3 mouse implementation
+//======================================================================================
+
+class Mouse::Impl
+{
+public:
+    explicit Impl(Mouse* owner) noexcept(false) :
+        mOwner(owner),
+        mWindow(nullptr),
+        mMode(MODE_ABSOLUTE),
+        mAutoReset(true),
+        mScrollWheelValue(0),
+        mRelativeX(0),
+        mRelativeY(0)
+    {
+        if (s_mouse)
+        {
+            throw std::logic_error("Mouse is a singleton");
+        }
+
+        s_mouse = this;
+    }
+
+    Impl(Impl&&) = default;
+    Impl& operator= (Impl&&) = default;
+
+    Impl(Impl const&) = delete;
+    Impl& operator= (Impl const&) = delete;
+
+    ~Impl()
+    {
+        if (mWindow != nullptr && mMode == MODE_RELATIVE)
+        {
+            SDL_SetWindowRelativeMouseMode(mWindow, false);
+        }
+
+        s_mouse = nullptr;
+    }
+
+    void GetState(State& state) const
+    {
+        state = {};
+        state.positionMode = mMode;
+
+        // SDL keeps the synchronous button/cursor state up to date while the
+        // event queue is pumped, so this also works if events are not fed in.
+        float x = 0.f;
+        float y = 0.f;
+        const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&x, &y);
+        state.leftButton = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) != 0;
+        state.middleButton = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_MIDDLE)) != 0;
+        state.rightButton = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) != 0;
+        state.xButton1 = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_X1)) != 0;
+        state.xButton2 = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_X2)) != 0;
+
+        if (mMode == MODE_RELATIVE)
+        {
+            state.x = static_cast<int>(mRelativeX);
+            state.y = static_cast<int>(mRelativeY);
+
+            if (mAutoReset)
+            {
+                // Keep the sub-pixel remainder so slow/fractional motion is not lost.
+                mRelativeX -= static_cast<float>(state.x);
+                mRelativeY -= static_cast<float>(state.y);
+            }
+        }
+        else
+        {
+            state.x = static_cast<int>(x);
+            state.y = static_cast<int>(y);
+        }
+
+        state.scrollWheelValue = mScrollWheelValue;
+    }
+
+    void ResetScrollWheelValue() noexcept
+    {
+        mScrollWheelValue = 0;
+    }
+
+    void SetWindow(SDL_Window* window)
+    {
+        mWindow = window;
+
+        if (mWindow != nullptr)
+        {
+            SDL_SetWindowRelativeMouseMode(mWindow, mMode == MODE_RELATIVE);
+        }
+    }
+
+    void SetMode(Mode mode)
+    {
+        if (mMode == mode)
+            return;
+
+        mMode = mode;
+        mRelativeX = mRelativeY = 0;
+
+        if (mWindow != nullptr)
+        {
+            SDL_SetWindowRelativeMouseMode(mWindow, mode == MODE_RELATIVE);
+        }
+    }
+
+    void EndOfInputFrame() noexcept
+    {
+        mAutoReset = false;
+
+        if (mMode == MODE_RELATIVE)
+        {
+            mRelativeX = mRelativeY = 0;
+        }
+    }
+
+    bool IsConnected() const noexcept
+    {
+        return SDL_HasMouse();
+    }
+
+    bool IsVisible() const noexcept
+    {
+        if (mMode == MODE_RELATIVE)
+            return false;
+
+        return SDL_CursorVisible();
+    }
+
+    void SetVisible(bool visible)
+    {
+        if (mMode == MODE_RELATIVE)
+            return;
+
+        if (visible)
+        {
+            SDL_ShowCursor();
+        }
+        else
+        {
+            SDL_HideCursor();
+        }
+    }
+
+    void ProcessScroll(int delta)
+    {
+        mScrollWheelValue += delta;
+    }
+
+    void ProcessEvent(const SDL_Event& event)
+    {
+        switch (event.type)
+        {
+        case SDL_EVENT_MOUSE_MOTION:
+            if (mMode == MODE_RELATIVE)
+            {
+                mRelativeX += event.motion.xrel;
+                mRelativeY += event.motion.yrel;
+            }
+            break;
+
+        case SDL_EVENT_MOUSE_WHEEL:
+            // Match the DirectX convention of one notch == WHEEL_DELTA (120).
+            ProcessScroll(static_cast<int>(event.wheel.integer_y) * c_WheelDelta);
+            break;
+
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            // Buttons are queried from the current SDL state in GetState().
+            break;
+
+        default:
+            break;
+        }
+    }
+
+    Mouse*      mOwner;
+    SDL_Window* mWindow;
+
+    static Mouse::Impl* s_mouse;
+
+private:
+    static constexpr int c_WheelDelta = 120;
+
+    Mode    mMode;
+    bool    mAutoReset;
+    int     mScrollWheelValue;
+    mutable float mRelativeX;
+    mutable float mRelativeY;
+};
+
+Mouse::Impl* Mouse::Impl::s_mouse = nullptr;
+
+
+void Mouse::SetWindow(SDL_Window* window)
+{
+    pImpl->SetWindow(window);
+}
+
+
+void Mouse::processMouseEvent(const SDL_Event& event)
+{
+    pImpl->ProcessEvent(event);
+}
+
+
+void Mouse::ProcessScroll(int delta)
+{
+    pImpl->ProcessScroll(delta);
+}
+
+
+#elif defined(USING_GAMEINPUT)
 
 #include <GameInput.h>
 

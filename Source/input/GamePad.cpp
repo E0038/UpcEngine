@@ -7,7 +7,12 @@
 // http://go.microsoft.com/fwlink/?LinkId=248929
 // http://go.microsoft.com/fwlink/?LinkID=615561
 //--------------------------------------------------------------------------------------
+#include "GamePad.h"
 
+#ifdef USING_SDL
+#include <cstring>
+#include "SDL3/SDL_gamepad.h"
+#else
 #define _CRT_SECURE_NO_WARNINGS
 #define NOMINMAX
 
@@ -15,8 +20,7 @@
 #include <wrl.h>
 #include <d3d12.h>
 
-#include "GamePad.h"
-#include "input/PlatformHelpers.h"
+#include "PlatformHelpers.h"
 
 #include <stdexcept>
 #include <cassert>
@@ -88,9 +92,141 @@ namespace
     }
 }
 
+#endif
 
 #pragma region Implementations
-#ifdef USING_GAMEINPUT
+#ifdef USING_SDL
+
+//======================================================================================
+// SDL3 gamepad implementation
+//======================================================================================
+
+class GamePad::Impl
+{
+public:
+    Impl(GamePad* owner) : mOwner(owner)
+    {
+        if (s_gamePad)
+        {
+            throw std::logic_error("GamePad is a singleton");
+        }
+
+        s_gamePad = this;
+    }
+
+    Impl(Impl&&) = default;
+    Impl& operator= (Impl&&) = default;
+
+    Impl(Impl const&) = delete;
+    Impl& operator= (Impl const&) = delete;
+
+    ~Impl()
+    {
+        s_gamePad = nullptr;
+    }
+
+    void GetState(int player, State& state, DeadZone deadZoneMode)
+    {
+        std::memset(&state, 0, sizeof(State));
+        state.connected = false;
+
+        SDL_Gamepad* gamepad = nullptr;
+        SDL_JoystickID instanceId = 0;
+        if (GetGamepad(player, &instanceId) && gamepad != nullptr)
+        {
+            state.connected = true;
+            state.packet = 0; // sequence number not provided by the polling API
+
+            state.buttons.a = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
+            state.buttons.b = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_EAST);
+            state.buttons.x = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST);
+            state.buttons.y = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_NORTH);
+            state.buttons.leftStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_STICK);
+            state.buttons.rightStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+            state.buttons.leftShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+            state.buttons.rightShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+            state.buttons.back = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_BACK);
+            state.buttons.view = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_GUIDE);
+            state.buttons.start = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_START);
+            state.buttons.menu = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_START);
+
+            state.dpad.up = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP);
+            state.dpad.down = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            state.dpad.left = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+            state.dpad.right = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+
+            const float axisScale = 1.0f / static_cast<float>(SDL_JOYSTICK_AXIS_MAX);
+
+        }
+    }
+
+    void GetCapabilities(int player, Capabilities& caps)
+    {
+        memset(&caps, 0, sizeof(caps));
+        SDL_Gamepad* gamepad = nullptr;
+        SDL_JoystickID instanceId = 0;
+        if (GetGamepad(player, &instanceId) && gamepad != nullptr)
+        {
+            caps.connected = true;
+            caps.gamepadType = Capabilities::GAMEPAD;
+            caps.vid = SDL_GetGamepadVendorForID(instanceId);
+            caps.pid = SDL_GetGamepadProductForID(instanceId);
+        }
+    }
+
+    bool SetVibration(int player, float leftMotor, float rightMotor, float leftTrigger, float rightTrigger) noexcept
+    {
+        // Vibration support is not implemented for the SDL backend yet.
+        return false;
+    }
+
+    void Suspend() noexcept
+    {
+    }
+
+    void Resume() noexcept
+    {
+    }
+
+private:
+    GamePad* mOwner;
+    static GamePad::Impl* s_gamePad;
+
+    SDL_Gamepad* GetGamepad(int player, SDL_JoystickID* outInstanceId) const
+    {
+        *outInstanceId = 0;
+
+        int count = 0;
+        SDL_JoystickID* ids = SDL_GetGamepads(&count);
+        if (ids == nullptr)
+        {
+            return nullptr;
+        }
+
+        SDL_Gamepad* gamepad = nullptr;
+        for (int i = 0; i < count; ++i)
+        {
+            SDL_Gamepad* candidate = SDL_GetGamepadFromID(ids[i]);
+            if (candidate != nullptr)
+            {
+                int candidatePlayer = SDL_GetGamepadPlayerIndexForID(ids[i]);
+                if (candidatePlayer == player)
+                {
+                    gamepad = candidate;
+                    *outInstanceId = ids[i];
+                    break;
+                }
+            }
+        }
+
+        SDL_free(ids);
+        return gamepad;
+    }
+};
+
+GamePad::Impl* GamePad::Impl::s_gamePad = nullptr;
+
+#elif defined(USING_GAMEINPUT)
 
 //======================================================================================
 // GameInput

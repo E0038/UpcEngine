@@ -22,8 +22,6 @@ public:
     Application(int argc, wchar_t** argv, void* hWnd);
 #else
     Application(int argc, char** argv);
-    [[nodiscard]] SDL_Event* getSDLEvent() const { return event; }
-    void setSDLEvent(SDL_Event &_event)  { event = &_event; }
 #endif
     ~Application();
 
@@ -70,10 +68,6 @@ private:
     uint64_t tickSum = 0;
     uint64_t elapsedMilis = 0;
     bool paused = false;
-#ifdef DRIVER_3D_VK
-    SDL_Event* event= nullptr;
-#endif
-
 };
 
 extern Application* app;
