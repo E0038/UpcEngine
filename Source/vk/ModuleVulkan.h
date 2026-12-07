@@ -1,6 +1,7 @@
 #pragma once
 #include "Globals.h"
 #include "Module.h"
+#include "SDL3/SDL_video.h"
 
 const std::vector<char const *> validationLayers = {"VK_LAYER_KHRONOS_validation"};
 #ifdef NDEBUG
@@ -41,7 +42,7 @@ public:
     [[nodiscard]] bool isDebugUtilsEnabled() const { return debugUtilsEnabled; }
     [[nodiscard]] SDL_Window *getWindow() const { return window; }
 
-    [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const;
+    [[nodiscard]] vk::ShaderModule createShaderModule(const std::vector<char> &code) const;
 
     [[nodiscard]] static std::vector<char> readFile(const std::string &filename);
 

@@ -9,6 +9,8 @@
 #include <vulkan/vulkan.hpp>
 
 #include "Application.h"
+#include "SDL3/SDL_init.h"
+#include "SDL3/SDL_vulkan.h"
 
 ModuleVulkan::ModuleVulkan() {
 }
@@ -468,13 +470,14 @@ bool ModuleVulkan::createImageViews() {
     return true;
 }
 
-[[nodiscard]] vk::raii::ShaderModule ModuleVulkan::createShaderModule(const std::vector<char> &code) const {
+[[nodiscard]] vk::ShaderModule ModuleVulkan::createShaderModule(const std::vector<char> &code) const {
     vk::ShaderModuleCreateInfo createInfo{
         .codeSize = code.size() * sizeof(char), .pCode = reinterpret_cast<const uint32_t *>(code.data())
     };
-    vk::raii::ShaderModule shaderModule{device, createInfo};
-
-    return shaderModule;
+    // Return the raw handle (releasing the RAII wrapper's ownership) instead of the
+    // owning vk::raii::ShaderModule temporary. Assigning a vk::raii::ShaderModule to a
+    // vk::ShaderModule destroys the module as soon as the temporary goes out of scope.
+    return vk::raii::ShaderModule{device, createInfo}.release();
 }
 
 std::vector<char> ModuleVulkan::readFile(const std::string &filename) {
