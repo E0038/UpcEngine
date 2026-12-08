@@ -238,5 +238,7 @@ bool Ex2Vk::cleanUp() {
     //fixme: custom buffer struc for VK are not ref counted So I have release them manually.
     vertexBuffer.buffer.release();
     vertexBuffer.memory.release();
+    pipelineLayout.release();
+    graphicsPipeline.release();
     return true;
 }

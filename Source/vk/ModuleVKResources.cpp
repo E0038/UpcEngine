@@ -19,7 +19,7 @@ namespace {
 }
 
 bool ModuleVKResources::init() {
-    vk = app->getModuleVk();
+    auto vk = app->getModuleVk();
     if (vk == nullptr) {
         LOG_ERROR("VK", "ModuleVulkan is not available");
         return false;
@@ -44,11 +44,9 @@ bool ModuleVKResources::init() {
 
 bool ModuleVKResources::cleanUp() {
     // The command buffers must not be freed while the GPU is still using them.
-    if (vk != nullptr && *vk->getRaiiDevice() != nullptr) {
-        vk->getRaiiQueue().waitIdle();
-        commandBuffers.clear();
-        commandPool.clear();
-    }
+    app->getModuleVk()->getRaiiQueue().waitIdle();
+    commandBuffers.clear();
+    commandPool.release();
     return true;
 }
 
@@ -107,14 +105,14 @@ ModuleVKResources::Buffer ModuleVKResources::createBuffer(size_t size, vk::Buffe
         return {};
     }
 
-    vk::raii::Buffer buffer(vk->getRaiiDevice(), vk::BufferCreateInfo{
+    vk::raii::Buffer buffer( app->getModuleVk()->getRaiiDevice(), vk::BufferCreateInfo{
         .size = size,
         .usage = usage,
         .sharingMode = vk::SharingMode::eExclusive
     });
 
     const vk::MemoryRequirements requirements = buffer.getMemoryRequirements();
-    vk::raii::DeviceMemory memory(vk->getRaiiDevice(), vk::MemoryAllocateInfo{
+    vk::raii::DeviceMemory memory(app->getModuleVk()->getRaiiDevice(), vk::MemoryAllocateInfo{
         .allocationSize = requirements.size,
         .memoryTypeIndex = findMemoryType(requirements.memoryTypeBits, properties)
     });
@@ -133,7 +131,7 @@ ModuleVKResources::Buffer ModuleVKResources::createBuffer(size_t size, vk::Buffe
 }
 
 uint32_t ModuleVKResources::findMemoryType(uint32_t typeBits, vk::MemoryPropertyFlags properties) const {
-    const vk::PhysicalDeviceMemoryProperties memoryProperties = vk->getRaiiPhysicalDevice().getMemoryProperties();
+    const vk::PhysicalDeviceMemoryProperties memoryProperties = app->getModuleVk()->getRaiiPhysicalDevice().getMemoryProperties();
 
     for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
         if ((typeBits & (1u << i)) &&
@@ -174,20 +172,20 @@ void ModuleVKResources::copyBuffer(const Buffer &src, const Buffer &dst, vk::Dev
 
     commandBuffer.end();
 
-    vk->getRaiiQueue().submit(vk::SubmitInfo{
+    app->getModuleVk()->getRaiiQueue().submit(vk::SubmitInfo{
         .commandBufferCount = 1,
         .pCommandBuffers = &*commandBuffer
     });
-    vk->getRaiiQueue().waitIdle();
+    app->getModuleVk()->getRaiiQueue().waitIdle();
 }
 
 void ModuleVKResources::setName(vk::ObjectType objectType, uint64_t handle, const char *name) const {
-    if (name == nullptr || !vk->isDebugUtilsEnabled()) {
+    if (name == nullptr || !app->getModuleVk()->isDebugUtilsEnabled()) {
         return;
     }
 
     try {
-        vk->getRaiiDevice().setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT{
+        app->getModuleVk()->getRaiiDevice().setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT{
             .objectType = objectType,
             .objectHandle = handle,
             .pObjectName = name
@@ -284,7 +282,7 @@ ModuleVKResources::Texture ModuleVKResources::createTextureFromImage(const Image
         };
 
         Texture texture;
-        texture.image = vk::raii::Image(vk->getRaiiDevice(), createInfo);
+        texture.image = vk::raii::Image(app->getModuleVk()->getRaiiDevice(), createInfo);
         texture.format = img.format;
         texture.extent = vk::Extent2D{img.width, img.height};
         texture.mipLevels = 1;
@@ -321,11 +319,11 @@ ModuleVKResources::Texture ModuleVKResources::loadDDSTexture(const std::filesyst
     DDSTextureLoaderVk::DDS_ALPHA_MODE alphaMode = DDSTextureLoaderVk::DDS_ALPHA_MODE_UNKNOWN;
 
     const std::string path = fp.string();
-    const vk::PhysicalDeviceProperties properties = vk->getRaiiPhysicalDevice().getProperties();
+    const vk::PhysicalDeviceProperties properties = app->getModuleVk()->getRaiiPhysicalDevice().getProperties();
     const VkPhysicalDeviceLimits *deviceLimits = properties.limits;
 
     const DDSTextureLoaderVk::DDS_LOADER_RESULT result = DDSTextureLoaderVk::LoadDDSTextureFromFileEx(
-        static_cast<VkDevice>(vk->getDevice()),
+        static_cast<VkDevice>(app->getModuleVk()->getDevice()),
         path.c_str(),
         0,
         deviceLimits,
@@ -348,7 +346,7 @@ ModuleVKResources::Texture ModuleVKResources::loadDDSTexture(const std::filesyst
     Texture texture;
     // Take ownership of the image created by the DDS loader so vkDestroyImage
     // is called automatically when the texture goes away.
-    texture.image = vk::raii::Image(vk->getRaiiDevice(), rawImage);
+    texture.image = vk::raii::Image(app->getModuleVk()->getRaiiDevice(), rawImage);
     texture.format = static_cast<vk::Format>(ddsInfo.format);
     texture.extent = vk::Extent2D{ddsInfo.extent.width, ddsInfo.extent.height};
     texture.mipLevels = ddsInfo.mipLevels;
@@ -428,7 +426,7 @@ ModuleVKResources::Texture ModuleVKResources::finalizeTexture(
                 .layerCount = texture.arrayLayers
             }
         };
-        texture.imageView = vk::raii::ImageView(vk->getRaiiDevice(), viewInfo);
+        texture.imageView = vk::raii::ImageView(app->getModuleVk()->getRaiiDevice(), viewInfo);
 
         if (name != nullptr) {
             setName(vk::ObjectType::eImageView,
@@ -487,7 +485,7 @@ void ModuleVKResources::uploadTexture(Texture &texture, vk::ImageAspectFlags asp
     Buffer staging;
 
     if (!subresources.empty()) {
-        const vk::PhysicalDeviceLimits limits = vk->getRaiiPhysicalDevice().getProperties().limits;
+        const vk::PhysicalDeviceLimits limits = app->getModuleVk()->getRaiiPhysicalDevice().getProperties().limits;
         const size_t alignment = std::max<size_t>(1, limits.optimalBufferCopyOffsetAlignment);
 
         std::vector<vk::DeviceSize> offsets(subresources.size());
@@ -543,11 +541,11 @@ void ModuleVKResources::uploadTexture(Texture &texture, vk::ImageAspectFlags asp
 
     commandBuffer.end();
 
-    vk->getRaiiQueue().submit(vk::SubmitInfo{
+    app->getModuleVk()->getRaiiQueue().submit(vk::SubmitInfo{
         .commandBufferCount = 1,
         .pCommandBuffers = &*commandBuffer
     });
-    vk->getRaiiQueue().waitIdle();
+    app->getModuleVk()->getRaiiQueue().waitIdle();
 
     texture.layout = finalLayout;
 }
@@ -556,7 +554,7 @@ vk::raii::DeviceMemory ModuleVKResources::allocateImageMemory(
     const vk::raii::Image &image, vk::MemoryPropertyFlags properties) const {
     const vk::MemoryRequirements requirements = image.getMemoryRequirements();
 
-    return vk::raii::DeviceMemory(vk->getRaiiDevice(), vk::MemoryAllocateInfo{
+    return vk::raii::DeviceMemory(app->getModuleVk()->getRaiiDevice(), vk::MemoryAllocateInfo{
         .allocationSize = requirements.size,
         .memoryTypeIndex = findMemoryType(requirements.memoryTypeBits, properties)
     });

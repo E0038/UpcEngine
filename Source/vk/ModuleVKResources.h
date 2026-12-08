@@ -122,7 +122,6 @@ private:
 
     void setName(vk::ObjectType objectType, uint64_t handle, const char *name) const;
 
-    ModuleVulkan *vk = nullptr;
     vk::raii::CommandPool commandPool = nullptr;
     vk::raii::CommandBuffers commandBuffers = nullptr;
 };

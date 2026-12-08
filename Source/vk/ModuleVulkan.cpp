@@ -32,24 +32,19 @@ static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallbackVkHpp(
 bool ModuleVulkan::cleanUp() {
     // Wait until the GPU is done with every submitted frame before destroying
     // the objects those submissions reference.
-    if (*device != nullptr) {
-        device.waitIdle();
-    }
+    device.waitIdle();
+    delete imGui; // free imgui before or imgui will not be able to free its vk references
+    imGui =nullptr;
 
-    // Image views reference swap chain images, and the swap chain references the
-    // surface, so they must be destroyed in this order.
     swapChainImageViews.clear();
-    swapChain.clear();
-
-    if (surface != nullptr) {
-        surface.clear();
-    }
+    swapChain.release();
+    commandBuffers.clear();
+    surface.release();
 
     // The surface must be destroyed before the window it was created from.
-    if (window != nullptr) {
-        SDL_DestroyWindow(window);
-        window = nullptr;
-    }
+    SDL_DestroyWindow(window);
+    window = nullptr;
+
     return true;
 }
 
