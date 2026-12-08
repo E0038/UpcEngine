@@ -2,6 +2,7 @@
 #include "Application.h"
 #include <ranges>
 #include "util/debug_system.h"
+#include "core/ModuleCamera.h"
 
 #ifdef DRIVER_3D_VK
 #include "vk/ModuleVulkan.h"
@@ -12,6 +13,7 @@
 Application::Application([[maybe_unused]] int argc, [[maybe_unused]] char **argv) : tickList(), tickIndex(0) {
     modules.push_back(vk = new ModuleVulkan());
     modules.push_back(vk_resources = new ModuleVKResources());
+    modules.push_back(camera = new ModuleCamera());
     modules.push_back(new Ex2Vk());
     // modules.push_back(new AssignmentVK1());
 }

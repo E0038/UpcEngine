@@ -10,8 +10,13 @@
 #include "GamePad.h"
 
 #ifdef USING_SDL
+#include <algorithm>
+#include <cassert>
+#include <cmath>
 #include <cstring>
+#include <stdexcept>
 #include "SDL3/SDL_gamepad.h"
+#include "SDL3/SDL_init.h"
 #else
 #define _CRT_SECURE_NO_WARNINGS
 #define NOMINMAX
@@ -28,6 +33,8 @@
 
 using namespace DirectX;
 using Microsoft::WRL::ComPtr;
+
+#endif
 
 namespace
 {
@@ -62,8 +69,8 @@ namespace
         GamePad::DeadZone deadZoneMode,
         float maxValue,
         float deadZoneSize,
-        _Out_ float& resultX,
-        _Out_ float& resultY) noexcept
+        float& resultX,
+        float& resultY) noexcept
     {
         switch (deadZoneMode)
         {
@@ -92,8 +99,6 @@ namespace
     }
 }
 
-#endif
-
 #pragma region Implementations
 #ifdef USING_SDL
 
@@ -109,6 +114,14 @@ public:
         if (s_gamePad)
         {
             throw std::logic_error("GamePad is a singleton");
+        }
+
+        if (!SDL_WasInit(SDL_INIT_GAMEPAD))
+        {
+            if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+            {
+                throw std::runtime_error(SDL_GetError());
+            }
         }
 
         s_gamePad = this;
@@ -130,45 +143,71 @@ public:
         std::memset(&state, 0, sizeof(State));
         state.connected = false;
 
-        SDL_Gamepad* gamepad = nullptr;
         SDL_JoystickID instanceId = 0;
-        if (GetGamepad(player, &instanceId) && gamepad != nullptr)
+        SDL_Gamepad* gamepad = GetGamepad(player, &instanceId);
+        if (gamepad == nullptr)
         {
-            state.connected = true;
-            state.packet = 0; // sequence number not provided by the polling API
-
-            state.buttons.a = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
-            state.buttons.b = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_EAST);
-            state.buttons.x = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST);
-            state.buttons.y = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_NORTH);
-            state.buttons.leftStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_STICK);
-            state.buttons.rightStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
-            state.buttons.leftShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
-            state.buttons.rightShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-            state.buttons.back = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_BACK);
-            state.buttons.view = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_GUIDE);
-            state.buttons.start = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_START);
-            state.buttons.menu = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_START);
-
-            state.dpad.up = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP);
-            state.dpad.down = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-            state.dpad.left = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-            state.dpad.right = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-
-            const float axisScale = 1.0f / static_cast<float>(SDL_JOYSTICK_AXIS_MAX);
-
+            return;
         }
+
+        state.connected = true;
+        state.packet = 0; // sequence number not provided by the polling API
+
+        state.buttons.a = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
+        state.buttons.b = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_EAST);
+        state.buttons.x = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST);
+        state.buttons.y = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_NORTH);
+        state.buttons.leftStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_STICK);
+        state.buttons.rightStick = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+        state.buttons.leftShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+        state.buttons.rightShoulder = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+        state.buttons.back = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_BACK);
+        state.buttons.start = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_START);
+
+        state.dpad.up = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        state.dpad.down = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        state.dpad.left = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        state.dpad.right = SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+
+        const float axisMax = static_cast<float>(SDL_JOYSTICK_AXIS_MAX);
+
+        // SDL reports Y axes with up being negative, while the engine (like
+        // XInput) expects up to be positive, so invert the Y axes here.
+        const float leftX = static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX));
+        const float leftY = -static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY));
+        const float rightX = static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX));
+        const float rightY = -static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY));
+
+        const float stickDeadZone = axisMax * c_XboxOneThumbDeadZone;
+
+        ApplyStickDeadZone(leftX, leftY, deadZoneMode, axisMax, stickDeadZone,
+            state.thumbSticks.leftX, state.thumbSticks.leftY);
+
+        ApplyStickDeadZone(rightX, rightY, deadZoneMode, axisMax, stickDeadZone,
+            state.thumbSticks.rightX, state.thumbSticks.rightY);
+
+        const float leftTrigger = static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+        const float rightTrigger = static_cast<float>(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+
+        // Triggers are reported in the 0..axisMax range. Use the same ~12%
+        // threshold XInput applies (30 / 255).
+        const float triggerDeadZone = (deadZoneMode == DEAD_ZONE_NONE) ? 0.f : axisMax * (30.f / 255.f);
+
+        state.triggers.left = ApplyLinearDeadZone(leftTrigger, axisMax, triggerDeadZone);
+        state.triggers.right = ApplyLinearDeadZone(rightTrigger, axisMax, triggerDeadZone);
     }
 
     void GetCapabilities(int player, Capabilities& caps)
     {
-        memset(&caps, 0, sizeof(caps));
-        SDL_Gamepad* gamepad = nullptr;
+        caps = Capabilities{};
+
         SDL_JoystickID instanceId = 0;
-        if (GetGamepad(player, &instanceId) && gamepad != nullptr)
+        SDL_Gamepad* gamepad = GetGamepad(player, &instanceId);
+        if (gamepad != nullptr)
         {
             caps.connected = true;
             caps.gamepadType = Capabilities::GAMEPAD;
+            caps.id = static_cast<uint64_t>(instanceId);
             caps.vid = SDL_GetGamepadVendorForID(instanceId);
             caps.pid = SDL_GetGamepadProductForID(instanceId);
         }
@@ -176,8 +215,30 @@ public:
 
     bool SetVibration(int player, float leftMotor, float rightMotor, float leftTrigger, float rightTrigger) noexcept
     {
-        // Vibration support is not implemented for the SDL backend yet.
-        return false;
+        SDL_JoystickID instanceId = 0;
+        SDL_Gamepad* gamepad = GetGamepad(player, &instanceId);
+        if (gamepad == nullptr)
+        {
+            return false;
+        }
+
+        const auto toRumble = [](float value) noexcept -> Uint16
+        {
+            return static_cast<Uint16>(std::clamp(value, 0.0f, 1.0f) * 65535.0f);
+        };
+
+        // SDL requires a duration; use a very long one so the effect behaves
+        // like XInput's "set until changed" motors. A zero intensity stops it.
+        constexpr Uint32 durationMs = 0xFFFFFFFFu;
+
+        bool ok = SDL_RumbleGamepad(gamepad, toRumble(leftMotor), toRumble(rightMotor), durationMs);
+
+        if (leftTrigger > 0.0f || rightTrigger > 0.0f)
+        {
+            ok = SDL_RumbleGamepadTriggers(gamepad, toRumble(leftTrigger), toRumble(rightTrigger), durationMs) && ok;
+        }
+
+        return ok;
     }
 
     void Suspend() noexcept
@@ -188,18 +249,21 @@ public:
     {
     }
 
-private:
+    // Public so the owning GamePad can update mOwner on move, matching the
+    // other backends.
     GamePad* mOwner;
     static GamePad::Impl* s_gamePad;
 
+private:
     SDL_Gamepad* GetGamepad(int player, SDL_JoystickID* outInstanceId) const
     {
         *outInstanceId = 0;
 
         int count = 0;
         SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        if (ids == nullptr)
+        if (ids == nullptr || count == 0)
         {
+            SDL_free(ids);
             return nullptr;
         }
 
@@ -207,15 +271,22 @@ private:
         for (int i = 0; i < count; ++i)
         {
             SDL_Gamepad* candidate = SDL_GetGamepadFromID(ids[i]);
-            if (candidate != nullptr)
+            if (candidate == nullptr)
             {
-                int candidatePlayer = SDL_GetGamepadPlayerIndexForID(ids[i]);
-                if (candidatePlayer == player)
-                {
-                    gamepad = candidate;
-                    *outInstanceId = ids[i];
-                    break;
-                }
+                continue;
+            }
+
+            const int candidatePlayer = SDL_GetGamepadPlayerIndexForID(ids[i]);
+
+            // c_MostRecent (-1) means "first connected gamepad". Otherwise
+            // match the player index SDL assigned, falling back to the
+            // enumeration order when SDL hasn't assigned one (-1).
+            if (player == c_MostRecent || candidatePlayer == player ||
+                (candidatePlayer < 0 && i == player))
+            {
+                gamepad = candidate;
+                *outInstanceId = ids[i];
+                break;
             }
         }
 
@@ -1920,5 +1991,22 @@ void GamePad::ButtonStateTracker::Update(const GamePad::State& state) noexcept
 
 void GamePad::ButtonStateTracker::Reset() noexcept
 {
-    memset(this, 0, sizeof(ButtonStateTracker));
+    a = b = x = y = UP;
+
+    leftStick = rightStick = UP;
+
+    leftShoulder = rightShoulder = UP;
+
+    back = UP;
+    start = UP;
+
+    dpadUp = dpadDown = dpadLeft = dpadRight = UP;
+
+    leftStickUp = leftStickDown = leftStickLeft = leftStickRight = UP;
+
+    rightStickUp = rightStickDown = rightStickLeft = rightStickRight = UP;
+
+    leftTrigger = rightTrigger = UP;
+
+    lastState = State{};
 }

@@ -81,11 +81,11 @@ import vulkan;
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 //type aliases to match dx12 ones
-typedef glm::mat4x4 Matrix;
-typedef glm::vec2 Vector2;
-typedef glm::vec3 Vector3;
-typedef glm::vec4 Vector4;
-typedef glm::quat Quaternion;
+// typedef glm::mat4x4 Matrix;
+// typedef glm::vec2 Vector2;
+// typedef glm::vec3 Vector3;
+// typedef glm::vec4 Vector4;
+// typedef glm::quat Quaternion;
 
 #endif
 #include "util/debug_system.h"

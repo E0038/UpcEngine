@@ -1,7 +1,7 @@
 ﻿#include "Globals.h"
 #include "Application.h"
 #include "ModuleD3D12.h"
-#include "ModuleCamera.h"
+#include "core/ModuleCamera.h"
 
 bool ModuleD3D12::init()
 {

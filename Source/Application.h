@@ -5,6 +5,8 @@
 #include <array>
 #include <vector>
 
+#include "vk/ModuleVulkan.h"
+
 class ModuleSampler;
 class ModuleResources;
 class ModuleCamera;
@@ -36,7 +38,15 @@ public:
     [[nodiscard]] ModuleResources* getResources() const { return  resources;}
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
-    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;};
+    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;}
+#ifdef DRIVER_3D_VK
+    [[nodiscard]] uint32_t getWindowWidth() const { return  vk->getWindowWidth();}
+    [[nodiscard]] uint32_t getWindowHeight() const { return  vk->getWindowHeight();}
+#elif DRIVER_3D_DX12
+    [[nodiscard]] uint32_t getWindowWidth() const { return  d3d12->getWindowWidth();}
+    [[nodiscard]] uint32_t getWindowHeight() const { return  d3d12->getWindowHeight();}
+#endif
+
     [[nodiscard]] ModuleVKResources* getVKResource() const { return vk_resources;}
     [[nodiscard]] ModuleVulkan* getModuleVk() const { return  vk;}
 

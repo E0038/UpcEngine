@@ -1,6 +1,7 @@
 #include "AssignmentVK1.h"
 
 #include "Application.h"
+#include "core/ModuleCamera.h"
 #include "input/Keyboard.h"
 #include "SDL3/SDL_filesystem.h"
 #include "vk/ModuleVulkan.h"
@@ -129,12 +130,12 @@ void AssignmentVK1::createShadersAndBuffers(ModuleVulkan *vk3D, ModuleVKResource
 
     Vertex vertexData[6] =
     {
-        {.position = Vector3(-1.0f, -1.0f, 0.0f), .uv = Vector2(-0.2f, 1.2f)},
-        {.position = Vector3(-1.0f, 1.0f, 0.0f), .uv = Vector2(-0.2f, -0.2f)},
-        {.position = Vector3(1.0f, 1.0f, 0.0f), .uv = Vector2(1.2f, -0.2f)},
-        {.position = Vector3(-1.0f, -1.0f, 0.0f), .uv = Vector2(-0.2f, 1.2f)},
-        {.position = Vector3(1.0f, 1.0f, 0.0f), .uv = Vector2(1.2f, -0.2f)},
-        {.position = Vector3(1.0f, -1.0f, 0.0f), .uv = Vector2(1.2f, 1.2f)}
+        {.position = glm::vec3(-1.0f, -1.0f, 0.0f), .uv = glm::vec2(-0.2f, 1.2f)},
+        {.position = glm::vec3(-1.0f, 1.0f, 0.0f), .uv = glm::vec2(-0.2f, -0.2f)},
+        {.position = glm::vec3(1.0f, 1.0f, 0.0f), .uv = glm::vec2(1.2f, -0.2f)},
+        {.position = glm::vec3(-1.0f, -1.0f, 0.0f), .uv = glm::vec2(-0.2f, 1.2f)},
+        {.position = glm::vec3(1.0f, 1.0f, 0.0f), .uv = glm::vec2(1.2f, -0.2f)},
+        {.position = glm::vec3(1.0f, -1.0f, 0.0f), .uv = glm::vec2(1.2f, 1.2f)}
     };
     vertexBuffer = resources->createDefaultBuffer(vertexData, sizeof(vertexData), "Ass1VertexBuffer");
 }
@@ -143,7 +144,7 @@ bool AssignmentVK1::init() {
     auto *vk3D = app->getModuleVk();
     auto *resources = app->getVKResource();
     if (vk3D == nullptr || resources == nullptr) {
-        LOG_ERROR("Ex2Vk", "ModuleVulkan or ModuleVKResources is not available");
+        LOG_ERROR("AssignmentVK1", "ModuleVulkan or ModuleVKResources is not available");
         return false;
     }
 
@@ -172,15 +173,15 @@ bool AssignmentVK1::init() {
 }
 
 void AssignmentVK1::render() {
-    auto *vk = app->getModuleVk();
+    auto *vk3D = app->getModuleVk();
 
-    if (vk == nullptr || !vk->isFrameActive()) {
+    if (vk3D == nullptr || !vk3D->isFrameActive()) {
         return;
     }
 
-    vk::raii::CommandBuffer &commandBuffer = vk->getCommandBuffer();
-    const vk::Image image = vk->getCurrentImage();
-    const vk::Extent2D extent = vk->getSwapChainExtent();
+    vk::raii::CommandBuffer &commandBuffer = vk3D->getCommandBuffer();
+    const vk::Image image = vk3D->getCurrentImage();
+    const vk::Extent2D extent = vk3D->getSwapChainExtent();
 
     const vk::ImageSubresourceRange subresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
 
@@ -198,7 +199,7 @@ void AssignmentVK1::render() {
                                   {}, {}, {}, barrier);
 
     const vk::RenderingAttachmentInfo colorAttachment{
-        .imageView = *vk->getCurrentImageView(),
+        .imageView = *vk3D->getCurrentImageView(),
         .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .loadOp = vk::AttachmentLoadOp::eClear,
         .storeOp = vk::AttachmentStoreOp::eStore,
@@ -252,13 +253,12 @@ void AssignmentVK1::update() {
 
     if (f_pressed) {
         LOG_DEBUG("AS1", "F Press but i did not finish the camera miration yet ;(");
-        // auto camera = app->getCamera();
-        // camera->moveAt(Vector3(0, 5.0f, 5.0f));
+        auto camera = app->getCamera();
+        camera->moveAt(glm::vec3(0, 5.0f, 5.0f));
     }
 }
 
 bool AssignmentVK1::cleanUp() {
-    //fixme: custom buffer struc for VK are not ref counted So I have release them manually.
     vertexBuffer.buffer.release();
     vertexBuffer.memory.release();
     return true;

@@ -246,7 +246,6 @@ class GamePad
             ButtonState leftTrigger;
             ButtonState rightTrigger;
 
-        #pragma prefast(suppress: 26495, "Reset() performs the initialization")
             ButtonStateTracker() noexcept { Reset(); }
 
             void Update(const State& state) noexcept;
@@ -256,7 +255,7 @@ class GamePad
             State GetLastState() const noexcept { return lastState; }
 
         private:
-            State lastState;
+            State lastState{};
         };
 
         // Retrieve the current state of the gamepad of the associated player index

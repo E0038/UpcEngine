@@ -3,7 +3,7 @@
 #include "Assignment1.h"
 
 #include "Application.h"
-#include "dx12/ModuleCamera.h"
+#include "core/ModuleCamera.h"
 #include "dx12/debug/DebugDrawPass.h"
 #include "dx12/util/ReadData.h"
 #include "dx12/ModuleD3D12.h"

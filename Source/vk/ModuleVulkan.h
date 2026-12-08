@@ -68,6 +68,9 @@ public:
     [[nodiscard]] vk::Extent2D getSwapChainExtent() const { return swapChainExtent; }
     [[nodiscard]] uint32_t getSwapChainImageCount() const { return static_cast<uint32_t>(swapChainImages.size()); }
     [[nodiscard]] bool isFrameActive() const { return frameActive; }
+    [[nodiscard]] uint32_t getWindowWidth() const { return windowWidth; }
+    [[nodiscard]] uint32_t getWindowHeight() const { return windowHeight; }
+
 
 private:
     bool initWindow();

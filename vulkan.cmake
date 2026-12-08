@@ -172,9 +172,11 @@ add_executable(${PROJECT_NAME}
         Source/input/Mouse.cpp
         Source/input/Mouse.h
 #        Still not tested
-#        Source/input/GamePad.cpp
-#        Source/input/GamePad.h
+        Source/input/GamePad.cpp
+        Source/input/GamePad.h
 
+        Source/core/ModuleCamera.cpp
+        Source/core/ModuleCamera.h
         Source/vk/ModuleVulkan.cpp
         Source/vk/ModuleVulkan.h
         Source/vk/ModuleVKResources.cpp
