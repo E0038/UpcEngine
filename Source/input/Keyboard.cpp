@@ -72,12 +72,6 @@ namespace
             return Keyboard::Keys::D0;
         }
 
-        // F1..F24: SDL_SCANCODE_F1 (58) .. SDL_SCANCODE_F24 (115) -> VK F1 (0x70) .. VK F24 (0x87)
-        if (scancode >= SDL_SCANCODE_F1 && scancode <= SDL_SCANCODE_F24)
-        {
-            return static_cast<Keyboard::Keys>(0x70 + (sc - static_cast<int>(SDL_SCANCODE_F1)));
-        }
-
         // Keypad digits: SDL_SCANCODE_KP_1 (89) .. SDL_SCANCODE_KP_9 (97) -> VK_NUMPAD1..9
         if (scancode >= SDL_SCANCODE_KP_1 && scancode <= SDL_SCANCODE_KP_9)
         {
@@ -168,6 +162,18 @@ namespace
             case SDL_SCANCODE_AC_BOOKMARKS: return Keyboard::Keys::BrowserFavorites;
             case SDL_SCANCODE_AC_HOME: return Keyboard::Keys::BrowserHome;
             case SDL_SCANCODE_SLEEP: return Keyboard::Keys::Sleep;
+            case SDL_SCANCODE_F1:  return Keyboard::Keys::F1;
+            case SDL_SCANCODE_F2: return Keyboard::Keys::F2;
+            case SDL_SCANCODE_F3: return Keyboard::Keys::F3;
+            case SDL_SCANCODE_F4: return Keyboard::Keys::F4;
+            case SDL_SCANCODE_F5: return Keyboard::Keys::F5;
+            case SDL_SCANCODE_F6: return Keyboard::Keys::F6;
+            case SDL_SCANCODE_F7: return Keyboard::Keys::F7;
+            case SDL_SCANCODE_F8: return Keyboard::Keys::F8;
+            case SDL_SCANCODE_F9: return Keyboard::Keys::F9;
+            case SDL_SCANCODE_F10: return Keyboard::Keys::F10;
+            case SDL_SCANCODE_F11: return Keyboard::Keys::F11;
+            case SDL_SCANCODE_F12: return Keyboard::Keys::F12;
 
             default: return Keyboard::Keys::None;
         }
