@@ -217,10 +217,10 @@ void ModuleCamera::update()
     if (enableInput)
     {
         Keyboard& keyboard = Keyboard::Get();
-        // GamePad& pad = GamePad::Get();
+        GamePad& pad = GamePad::Get();
 
         const Keyboard::State& keyState = keyboard.GetState();
-        // GamePad::State padState = pad.GetState(0);
+        GamePad::State padState = pad.GetState(0);
 
         const float elapsedSec = elapsedTime * 0.001f;
         const bool shiftIsPressed = keyState.LeftShift || keyState.RightShift;
@@ -246,7 +246,7 @@ void ModuleCamera::update()
 
 
         // Check game pad
-        /*if (padState.IsConnected())
+        if (padState.IsConnected())
         {
             rotate.x = -padState.thumbSticks.rightX * elapsedSec;
             rotate.y = -padState.thumbSticks.rightY * elapsedSec;
@@ -262,7 +262,7 @@ void ModuleCamera::update()
             {
                 translate.y -= GAMEPAD_TRIGGER_SPEED * elapsedSec;
             }
-        }*/
+        }
 
         if (ctrlIsPressed)
         {

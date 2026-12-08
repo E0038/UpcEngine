@@ -171,9 +171,10 @@ add_executable(${PROJECT_NAME}
         Source/input/Keyboard.h
         Source/input/Mouse.cpp
         Source/input/Mouse.h
-#        Still not tested
         Source/input/GamePad.cpp
         Source/input/GamePad.h
+        Source/input/ModuleInput.cpp
+        Source/input/ModuleInput.h
 
         Source/core/ModuleCamera.cpp
         Source/core/ModuleCamera.h

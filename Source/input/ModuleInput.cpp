@@ -9,11 +9,18 @@
 
 ModuleInput::ModuleInput(SDL_Window *window)
 {
-    keyboard = std::make_unique<DirectX::Keyboard>();
+    keyboard = std::make_unique<Keyboard>();
     mouse = std::make_unique<Mouse>();
     gamePad = std::make_unique<GamePad>();
 
     mouse->SetWindow(window);
+}
+
+bool ModuleInput::cleanUp() {
+    keyboard.release();
+    mouse.release();
+    gamePad.release();
+    return true;
 }
 
 #else

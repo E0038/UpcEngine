@@ -5,7 +5,6 @@
 #include "imgui.h"
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_vulkan.h"
-#include "input/Keyboard.h"
 #include "input/Mouse.h"
 #include "vk/ModuleVulkan.h"
 #ifdef IMGUI_IMPL_VULKAN_USE_VOLK
@@ -73,11 +72,6 @@ int main(int argc, char *argv[]) {
         }
 
         bool processMsg = true;
-        // SDL input singletons live for the duration of the main loop.
-        Keyboard keyboard;
-        Mouse mouse;
-        //todo: maybe move singletons to ModuleInput
-        mouse.SetWindow(app->getModuleVk()->getWindow());
 
         while (processMsg) {
             processMsg = processEvents();

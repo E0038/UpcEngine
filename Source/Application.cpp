@@ -10,12 +10,14 @@
 #include "vk/ModuleSampler.h"
 #include "vk/ModuleShaderDescriptors.h"
 #include "exercises/AssignmentVK1.h"
+#include "input/ModuleInput.h"
 
 Application::Application([[maybe_unused]] int argc, [[maybe_unused]] char **argv) : tickList(), tickIndex(0) {
     modules.push_back(vk = new ModuleVulkan());
     modules.push_back(resources = new ModuleResources());
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(samplers = new ModuleSampler());
+    modules.push_back(new ModuleInput(vk->getWindow()));//no need to store a pointer this module is only to hold the singletons
     modules.push_back(camera = new ModuleCamera());
     // modules.push_back(new Ex2Vk());
     modules.push_back(new AssignmentVK1());
