@@ -1,7 +1,9 @@
 #pragma once
 #include <string>
 
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #define INITGUID
 
 #define FRAMES_IN_FLIGHT 3
@@ -10,7 +12,7 @@
 #define APP_VERSION_MAJOR 1
 #define APP_VERSION_MINOR 0
 #define APP_VERSION_PATCH 0
-constexpr std::string APP_VERSION_STRING = "1.0.0";
+#define APP_VERSION_STRING "1.0.0"
 #ifdef DRIVER_3D_DX12
 //directx12 globals
 #ifdef _DEBUG

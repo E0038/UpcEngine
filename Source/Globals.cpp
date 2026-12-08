@@ -1,5 +1,5 @@
 #include "Globals.h"
-#ifdef WIN32
+#ifdef DRIVER_3D_DX12
 void log(const char file[], int line, const char* format, ...)
 {
 	static char tmp_string[4096];

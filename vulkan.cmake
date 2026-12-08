@@ -54,7 +54,6 @@ FetchContent_MakeAvailable(SDL3 glm vkdd)
 # Resolve Vulkan/SDL before the Vulkan::cppm target below uses their variables
 # and imported targets (find_package must run before ${Vulkan_INCLUDE_DIR} is read).
 find_package(Vulkan REQUIRED) # Make sure the VULKAN_SDK variable is set.
-find_package(SDL3 REQUIRED CONFIG)
 
 # ---------------------------------------------------------------------------
 # Vulkan HPP configuration to use the more modern c++ vulkan api
@@ -208,6 +207,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ${Vulkan_LIBRARIES}
         glm::glm
         Vulkan::cppm
         vkdd::vkdd)
-
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers $<$<CONFIG:Release>: -O3 >)
+if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+#    Put here flags for MSVC
+else ()
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers $<$<CONFIG:Release>: -O3 >)
+endif ()
 
