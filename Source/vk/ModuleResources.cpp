@@ -1,4 +1,4 @@
-#include "ModuleVKResources.h"
+#include "ModuleResources.h"
 
 #include <algorithm>
 #include <cctype>
@@ -18,7 +18,7 @@ namespace {
     }
 }
 
-bool ModuleVKResources::init() {
+bool ModuleResources::init() {
     auto vk = app->getModuleVk();
     if (vk == nullptr) {
         LOG_ERROR("VK", "ModuleVulkan is not available");
@@ -42,15 +42,15 @@ bool ModuleVKResources::init() {
     }
 }
 
-bool ModuleVKResources::cleanUp() {
+bool ModuleResources::cleanUp() {
     // The command buffers must not be freed while the GPU is still using them.
     app->getModuleVk()->getRaiiQueue().waitIdle();
     commandBuffers.clear();
-    commandPool.release();
+    commandPool.clear();
     return true;
 }
 
-ModuleVKResources::Buffer ModuleVKResources::createUploadBuffer(const void *data, size_t size,
+ModuleResources::Buffer ModuleResources::createUploadBuffer(const void *data, size_t size,
                                                                 const char *name,
                                                                 vk::BufferUsageFlags usage) const {
     if (data == nullptr || size == 0) {
@@ -67,13 +67,13 @@ ModuleVKResources::Buffer ModuleVKResources::createUploadBuffer(const void *data
     return buffer;
 }
 
-ModuleVKResources::Buffer ModuleVKResources::createEmptyUploadBuffer(size_t size, const char *name,
+ModuleResources::Buffer ModuleResources::createEmptyUploadBuffer(size_t size, const char *name,
                                                                     vk::BufferUsageFlags usage) const {
     return createBuffer(size, usage, vk::MemoryPropertyFlagBits::eHostVisible |
                                     vk::MemoryPropertyFlagBits::eHostCoherent, name);
 }
 
-ModuleVKResources::Buffer ModuleVKResources::createDefaultBuffer(const void *data, size_t size,
+ModuleResources::Buffer ModuleResources::createDefaultBuffer(const void *data, size_t size,
                                                                  const char *name,
                                                                  vk::BufferUsageFlags usage) {
     if (data == nullptr || size == 0) {
@@ -91,13 +91,13 @@ ModuleVKResources::Buffer ModuleVKResources::createDefaultBuffer(const void *dat
     return defaultBuffer;
 }
 
-ModuleVKResources::Buffer ModuleVKResources::createEmptyDefaultBuffer(size_t size, const char *name,
+ModuleResources::Buffer ModuleResources::createEmptyDefaultBuffer(size_t size, const char *name,
                                                                       vk::BufferUsageFlags usage) const {
     return createBuffer(size, usage | vk::BufferUsageFlagBits::eTransferDst,
                         vk::MemoryPropertyFlagBits::eDeviceLocal, name);
 }
 
-ModuleVKResources::Buffer ModuleVKResources::createBuffer(size_t size, vk::BufferUsageFlags usage,
+ModuleResources::Buffer ModuleResources::createBuffer(size_t size, vk::BufferUsageFlags usage,
                                                           vk::MemoryPropertyFlags properties,
                                                           const char *name) const {
     if (size == 0) {
@@ -130,7 +130,7 @@ ModuleVKResources::Buffer ModuleVKResources::createBuffer(size_t size, vk::Buffe
     return result;
 }
 
-uint32_t ModuleVKResources::findMemoryType(uint32_t typeBits, vk::MemoryPropertyFlags properties) const {
+uint32_t ModuleResources::findMemoryType(uint32_t typeBits, vk::MemoryPropertyFlags properties) const {
     const vk::PhysicalDeviceMemoryProperties memoryProperties = app->getModuleVk()->getRaiiPhysicalDevice().getMemoryProperties();
 
     for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
@@ -143,7 +143,7 @@ uint32_t ModuleVKResources::findMemoryType(uint32_t typeBits, vk::MemoryProperty
     throw std::runtime_error("failed to find a suitable memory type");
 }
 
-void ModuleVKResources::copyBuffer(const Buffer &src, const Buffer &dst, vk::DeviceSize size) {
+void ModuleResources::copyBuffer(const Buffer &src, const Buffer &dst, vk::DeviceSize size) {
     vk::raii::CommandBuffer &commandBuffer = commandBuffers.front();
     commandBuffer.reset();
     commandBuffer.begin(vk::CommandBufferBeginInfo{
@@ -179,7 +179,7 @@ void ModuleVKResources::copyBuffer(const Buffer &src, const Buffer &dst, vk::Dev
     app->getModuleVk()->getRaiiQueue().waitIdle();
 }
 
-void ModuleVKResources::setName(vk::ObjectType objectType, uint64_t handle, const char *name) const {
+void ModuleResources::setName(vk::ObjectType objectType, uint64_t handle, const char *name) const {
     if (name == nullptr || !app->getModuleVk()->isDebugUtilsEnabled()) {
         return;
     }
@@ -196,7 +196,7 @@ void ModuleVKResources::setName(vk::ObjectType objectType, uint64_t handle, cons
     }
 }
 
-ModuleVKResources::Texture ModuleVKResources::loadTexture(const std::filesystem::path &fp,const char *name) const {
+ModuleResources::Texture ModuleResources::loadTexture(const std::filesystem::path &fp,const char *name) const {
     std::string extension = fp.extension().string();
 
     std::ranges::for_each(extension.begin(), extension.end(), [](char &c) {
@@ -219,7 +219,7 @@ ModuleVKResources::Texture ModuleVKResources::loadTexture(const std::filesystem:
     }
 }
 
-ModuleVKResources::Image ModuleVKResources::loadImage(const std::filesystem::path &fp) const {
+ModuleResources::Image ModuleResources::loadImage(const std::filesystem::path &fp) const {
     const std::string path = fp.string();
     int width = 0;
     int height = 0;
@@ -260,7 +260,7 @@ ModuleVKResources::Image ModuleVKResources::loadImage(const std::filesystem::pat
     return image;
 }
 
-ModuleVKResources::Texture ModuleVKResources::createTextureFromImage(const Image &img,
+ModuleResources::Texture ModuleResources::createTextureFromImage(const Image &img,
                                                                      const char *name) const {
     if (!img.isValid()) {
         LOG_ERROR("VK", "createTextureFromImage called with an invalid image");
@@ -310,8 +310,9 @@ ModuleVKResources::Texture ModuleVKResources::createTextureFromImage(const Image
     }
 }
 
-ModuleVKResources::Texture ModuleVKResources::loadDDSTexture(const std::filesystem::path &fp,
+ModuleResources::Texture ModuleResources::loadDDSTexture(const std::filesystem::path &fp,
                                                              const char *name) const {
+//todo:  find a better loading lib for dds files
     VkImage rawImage = VK_NULL_HANDLE;
     std::unique_ptr<uint8_t[]> ddsData;
     std::vector<DDSTextureLoaderVk::LoadedSubresourceData> ddsSubresources;
@@ -381,7 +382,7 @@ ModuleVKResources::Texture ModuleVKResources::loadDDSTexture(const std::filesyst
                            subresources, name);
 }
 
-ModuleVKResources::Texture ModuleVKResources::finalizeTexture(
+ModuleResources::Texture ModuleResources::finalizeTexture(
     Texture texture, vk::ImageType imageType, vk::ImageCreateFlags createFlags,
     vk::ImageAspectFlags aspectMask, const std::vector<SubresourceData> &subresources,
     const char *name) const {
@@ -440,7 +441,7 @@ ModuleVKResources::Texture ModuleVKResources::finalizeTexture(
     }
 }
 
-void ModuleVKResources::uploadTexture(Texture &texture, vk::ImageAspectFlags aspectMask,
+void ModuleResources::uploadTexture(Texture &texture, vk::ImageAspectFlags aspectMask,
                                       const std::vector<SubresourceData> &subresources) const {
     if (texture.mipLevels == 0 || texture.arrayLayers == 0) {
         return;
@@ -550,7 +551,7 @@ void ModuleVKResources::uploadTexture(Texture &texture, vk::ImageAspectFlags asp
     texture.layout = finalLayout;
 }
 
-vk::raii::DeviceMemory ModuleVKResources::allocateImageMemory(
+vk::raii::DeviceMemory ModuleResources::allocateImageMemory(
     const vk::raii::Image &image, vk::MemoryPropertyFlags properties) const {
     const vk::MemoryRequirements requirements = image.getMemoryRequirements();
 

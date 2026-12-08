@@ -146,7 +146,7 @@ function(add_vk_hlsl_shader HLSL_SOURCE SPV_NAME SHADER_PROFILE)
     add_custom_command(
             OUTPUT "${SPV_PATH}"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${VK_SHADER_OUTPUT_DIR}"
-            COMMAND "${DXC_EXECUTABLE}" -T ${SHADER_PROFILE} -E main -spirv -Fo "${SPV_PATH}" "${HLSL_PATH}"
+            COMMAND "${DXC_EXECUTABLE}" -T ${SHADER_PROFILE} -E main -spirv ${ARGN} -Fo "${SPV_PATH}" "${HLSL_PATH}"
             DEPENDS "${HLSL_PATH}"
             COMMENT "Compiling ${HLSL_SOURCE} -> ${SPV_NAME}"
             VERBATIM
@@ -156,9 +156,9 @@ function(add_vk_hlsl_shader HLSL_SOURCE SPV_NAME SHADER_PROFILE)
 endfunction()
 
 add_vk_hlsl_shader(Source/shaders/ex2VertexS.hlsl ex2VertexS.spv vs_6_0)
-add_vk_hlsl_shader(Source/shaders/Ex4VS.hlsl Ex4VS.spv vs_6_0)
+add_vk_hlsl_shader(Source/shaders/Ex4VS.hlsl Ex4VS.spv vs_6_0 -fvk-bind-register b0 0 0 0)
 add_vk_hlsl_shader(Source/shaders/Ex2PixelS.hlsl Ex2PixelS.spv ps_6_0)
-add_vk_hlsl_shader(Source/shaders/Ex4PS.hlsl Ex4PS.spv ps_6_0)
+add_vk_hlsl_shader(Source/shaders/Ex4PS.hlsl Ex4PS.spv ps_6_0 -fvk-bind-register t0 0 1 0 -fvk-bind-register s0 0 2 0)
 
 add_executable(${PROJECT_NAME}
         Source/Globals.h
@@ -179,18 +179,24 @@ add_executable(${PROJECT_NAME}
         Source/core/ModuleCamera.h
         Source/vk/ModuleVulkan.cpp
         Source/vk/ModuleVulkan.h
-        Source/vk/ModuleVKResources.cpp
-        Source/vk/ModuleVKResources.h
+        Source/vk/ModuleResources.cpp
+        Source/vk/ModuleResources.h
+        Source/vk/ModuleSampler.cpp
+        Source/vk/ModuleSampler.h
+        Source/vk/ModuleShaderDescriptors.cpp
+        Source/vk/ModuleShaderDescriptors.h
+        Source/vk/ShaderTable.cpp
+        Source/vk/ShaderTable.h
         Source/vk/utils/DDSTextureLoaderVk.cpp
         Source/vk/utils/DDSTextureLoaderVk.h
 
         Source/imgui/ImGuiVK.cpp
         Source/imgui/ImGuiVK.h
 
-        Source/exercises/Ex1Vk.cpp
-        Source/exercises/Ex1Vk.h
-        Source/exercises/Ex2Vk.cpp
-        Source/exercises/Ex2Vk.h
+#        Source/exercises/Ex1Vk.cpp
+#        Source/exercises/Ex1Vk.h
+#        Source/exercises/Ex2Vk.cpp
+#        Source/exercises/Ex2Vk.h
         Source/exercises/AssignmentVK1.cpp
         Source/exercises/AssignmentVK1.h
 

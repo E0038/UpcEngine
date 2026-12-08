@@ -37,9 +37,10 @@ bool ModuleVulkan::cleanUp() {
     imGui =nullptr;
 
     swapChainImageViews.clear();
-    swapChain.release();
+    swapChain.clear();
     commandBuffers.clear();
-    surface.release();
+    commandPool.clear();
+    surface.clear();
 
     // The surface must be destroyed before the window it was created from.
     SDL_DestroyWindow(window);

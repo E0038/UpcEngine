@@ -1,8 +1,11 @@
 #pragma once
 
+#include <array>
+
 #include "Globals.h"
 #include "Module.h"
-#include "vk/ModuleVKResources.h"
+#include "vk/ModuleResources.h"
+#include "vk/ShaderTable.h"
 #include "vkdd/vkdd.h"
 
 struct Vertex
@@ -15,8 +18,8 @@ class AssignmentVK1 : public Module {
 public:
     void createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk::ShaderModule &pixelShader);
 
-    void createShadersAndBuffers(ModuleVulkan *vk3D, ModuleVKResources *resources,
-                                 vk::ShaderModule &vertexShader, vk::ShaderModule &pixelShader);
+    void createShadersAndBuffers(ModuleVulkan *vk3D, ModuleResources *resources,
+                                 vk::raii::ShaderModule &vertexShader, vk::raii::ShaderModule &pixelShader);
 
     bool init() override;
 
@@ -26,9 +29,23 @@ public:
     bool cleanUp() override;
 
 private:
-    ModuleVKResources::Buffer vertexBuffer;
+    void ImguiOptions();
+
+    ModuleResources::Buffer vertexBuffer;
+    ModuleResources::Texture dogTexture;
+    ModuleResources::Texture otherTexture;
+
+    // One UBO and one descriptor table per frame in flight, so updating the MVP
+    // never touches memory the GPU may still be reading.
+    std::array<ModuleResources::Buffer, FRAMES_IN_FLIGHT> mvpBuffers;
+    std::array<ShaderTable, FRAMES_IN_FLIGHT> shaderTables;
+
     vk::raii::PipelineLayout pipelineLayout = nullptr;
     vk::raii::Pipeline graphicsPipeline = nullptr;
     vkdd::DebugDraw dd;
 
+    bool showAxis = true;
+    bool showGrid = true;
+    int samplerType = 0;
+    int selectedTexture = 0;
 };

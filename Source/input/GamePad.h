@@ -255,7 +255,7 @@ class GamePad
             State GetLastState() const noexcept { return lastState; }
 
         private:
-            State lastState{};
+            State lastState;
         };
 
         // Retrieve the current state of the gamepad of the associated player index

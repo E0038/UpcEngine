@@ -8,9 +8,9 @@
 //forward declared, I needed to use the module alot so it made sense to have quick pointer.
 class ModuleVulkan;
 
-class ModuleVKResources : public Module {
+class ModuleResources : public Module {
 public:
-    //todo: maybe move this a sperated header
+    //todo: maybe move this structs to a sperated header
     struct Buffer {
         // The memory must be declared before the buffer so the buffer is
         // destroyed (and move-assigned) before the memory it is bound to.

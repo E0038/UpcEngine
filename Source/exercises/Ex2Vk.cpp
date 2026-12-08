@@ -114,7 +114,7 @@ void Ex2Vk::createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk
     graphicsPipeline = vk::raii::Pipeline(vk3D->getRaiiDevice(), nullptr, pipelineInfo);
 }
 
-void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, vk::ShaderModule &vertexShader,
+void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleResources *resources, vk::ShaderModule &vertexShader,
                              vk::ShaderModule &pixelShader) {
     const char *basePath = SDL_GetBasePath();
     const std::string shaderDir = basePath != nullptr ? std::string(basePath) + "shaders/" : "shaders/";
@@ -135,7 +135,7 @@ void Ex2Vk::createVertexData(ModuleVulkan *vk3D, ModuleVKResources *resources, v
 
 bool Ex2Vk::init() {
     auto *vk3D = app->getModuleVk();
-    auto *resources = app->getVKResource();
+    auto *resources = app->getResource();
     if (vk3D == nullptr || resources == nullptr) {
         LOG_ERROR("Ex2Vk", "ModuleVulkan or ModuleVKResources is not available");
         return false;

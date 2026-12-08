@@ -1905,6 +1905,7 @@ void GamePad::Resume() noexcept
 
 GamePad& GamePad::Get()
 {
+    //
     if (!Impl::s_gamePad || !Impl::s_gamePad->mOwner)
         throw std::logic_error("GamePad singleton not created");
 
