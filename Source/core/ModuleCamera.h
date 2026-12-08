@@ -80,7 +80,11 @@ public:
     static constexpr float TRANSLATION_SPEED = 2.5f;
     static constexpr float GAMEPAD_TRIGGER_SPEED = 0.25f;
     static constexpr float KEYBOARD_SPEED = 0.65f;
+#ifdef USING_SDL
+    static constexpr float MOUSE_SCROLL_SPEED = 0.75f;// the sdl implementation feel slower increase the speed
+#else
     static constexpr float MOUSE_SCROLL_SPEED = 0.25f;
+#endif
 
     bool init() override;
     void update() override;

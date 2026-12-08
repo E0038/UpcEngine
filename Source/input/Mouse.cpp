@@ -182,6 +182,9 @@ public:
             {
                 mRelativeX += event.motion.xrel;
                 mRelativeY += event.motion.yrel;
+            }else {
+                mRelativeX = event.motion.x;
+                mRelativeY = event.motion.y;
             }
             break;
 
