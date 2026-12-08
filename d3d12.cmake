@@ -103,6 +103,31 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
         ${HLSL_SHADER_FILES}
 )
+
+# ---------------------------------------------------------------------------
+# Precompiled headers
+# ---------------------------------------------------------------------------
+# Globals.h is the precompiled header: every first-party translation unit
+# includes it first. The sources below must NOT be force-included with it:
+#   * imgui defines IMGUI_DEFINE_MATH_OPERATORS after its first include.
+#   * GamePad.cpp and SimpleMath.cpp are standalone Microsoft sources.
+#   * DebugDrawPass.cpp defines DEBUG_DRAW_IMPLEMENTATION *before* including
+#     Globals.h, which the PCH would skip.
+target_precompile_headers(${PROJECT_NAME} PRIVATE Source/Globals.h)
+
+set_source_files_properties(
+        Source/3rdParty/imgui-docking/imgui.cpp
+        Source/3rdParty/imgui-docking/imgui_draw.cpp
+        Source/3rdParty/imgui-docking/imgui_tables.cpp
+        Source/3rdParty/imgui-docking/imgui_widgets.cpp
+        Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
+        Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
+        Source/dx12/util/SimpleMath.cpp
+        Source/input/GamePad.cpp
+        Source/dx12/debug/DebugDrawPass.cpp
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+)
+
 #private system requirements
 target_link_libraries(${PROJECT_NAME} PRIVATE
         dxguid.lib

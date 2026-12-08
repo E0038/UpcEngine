@@ -9,13 +9,43 @@ class ModuleResources : public Module
 {
 public:
     bool init() override;
+    /**
+     * create an upload buffer
+     * @param data the data to upload
+     * @param size size of the data
+     * @param name debug name
+     * @return
+     */
     ComPtr<ID3D12Resource> createUploadBuffer(const void* data, size_t size = 0, const char* name = nullptr) const;
+    /**
+     * creates an empty upload buffer
+     * @param size
+     * @param name debug name
+     * @return
+     */
     ComPtr<ID3D12Resource> createEmptyUploadBuffer(size_t size, const char* name = nullptr) const;
-    ComPtr<ID3D12Resource> createDefaultBuffer(const void* data, size_t size = 0, const char* name = nullptr);
+    ComPtr<ID3D12Resource> createDefaultBuffer(const void* data, size_t size = 0, const char* name = nullptr) const;
     ComPtr<ID3D12Resource> createEmptyDefaultBuffer(size_t size, const char* name = nullptr) const;
     // ComPtr<ID3D12Resource> createTexture(const void* data,size_t size=0, const char* name=nullptr);
+    /**
+     * loads a texture from a file
+     * @param fp File path
+     * @param name debug name
+     * @return
+     */
     ComPtr<ID3D12Resource> loadTexture(const std::filesystem::path& fp, const char* name = nullptr) const;
+    /**
+     * creates a texture from a loaded image
+     * @param img a loaded image
+     * @param name debug name
+     * @return
+     */
     ComPtr<ID3D12Resource> createTextureFromImage(const ScratchImage& img, const char* name = nullptr) const;
+    /**
+     * loads an image from a file
+     * @param fp File path
+     * @return
+     */
     [[nodiscard]] ScratchImage loadImage(const std::filesystem::path& fp) const;
 
 private:

@@ -24,9 +24,15 @@ public:
     bool cleanUp() override;
     [[nodiscard]] HWND getHWnd() const { return hWnd; }
     [[nodiscard]] IDXGISwapChain4* getSwapChain() const { return swapChain.Get(); }
+    [[nodiscard]] IDXGIAdapter4* getAdapter() const { return adapter.Get(); }
     [[nodiscard]] ID3D12Device5* getDevice() const { return device.Get(); }
     [[nodiscard]] ID3D12GraphicsCommandList* getCommandList() const { return commandList.Get(); }
-    [[nodiscard]] ID3D12CommandAllocator* getCommandAllocator() const { return commandAllocators[currentBackBufferIdx].Get(); }
+
+    [[nodiscard]] ID3D12CommandAllocator* getCommandAllocator() const
+    {
+        return commandAllocators[currentBackBufferIdx].Get();
+    }
+
     [[nodiscard]] ID3D12Resource* getBackBuffer() const { return backBuffers[currentBackBufferIdx].Get(); }
     [[nodiscard]] ID3D12CommandQueue* getDrawCommandQueue() const { return drawCommandQueue.Get(); }
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getRenderTargetDescriptor() const;
@@ -40,11 +46,20 @@ public:
 
     [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
     void flush();
-    [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const {return drawCommandQueue.Get();};
-    [[nodiscard]] ComPtr<ID3D12Resource> getDepthStencilBuffer() {return depthStencilBuffer;}
-    [[nodiscard]] ComPtr<ID3D12DescriptorHeap> getDepthDescriptor() {return depthDescriptorHeap;}
+    [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const { return drawCommandQueue.Get(); };
+    [[nodiscard]] ComPtr<ID3D12Resource> getDepthStencilBuffer() { return depthStencilBuffer; }
+    [[nodiscard]] ComPtr<ID3D12DescriptorHeap> getDepthDescriptor() { return depthDescriptorHeap; }
 
 private:
+    [[nodiscard]] bool enableDebug() const;
+    bool createDevice();
+    bool createDrawCommandQueue();
+    bool createSwapChain();
+    bool createRenderTargets();
+    bool createCommandAllocator();
+    bool createDrawFence();
+    bool createDepthStencil();
+
     unsigned wHeight = 0;
     unsigned wWidth = 0;
     HWND hWnd;
@@ -64,19 +79,12 @@ private:
     ImGuiPass* imGui;
 
     unsigned currentBackBufferIdx = 0;
-    unsigned                            drawFenceCounter = 0;
-    unsigned                            drawFenceValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
-    unsigned                            frameValues[FRAMES_IN_FLIGHT] = { 0, 0, 0 };
-    unsigned                            currentFrameIndex = 0;
-    unsigned                            lastCompletedFrame = 0;
+    unsigned drawFenceCounter = 0;
+    unsigned drawFenceValues[FRAMES_IN_FLIGHT] = {0, 0, 0};
+    unsigned frameValues[FRAMES_IN_FLIGHT] = {0, 0, 0};
+    unsigned currentFrameIndex = 0;
+    unsigned lastCompletedFrame = 0;
     int allowTearing = 0;
     HANDLE drawEvent = nullptr;
-    [[nodiscard]] bool enableDebug() const;
-    bool createDevice();
-    bool createDrawCommandQueue();
-    bool createSwapChain();
-    bool createRenderTargets();
-    bool createCommandAllocator();
-    bool createDrawFence();
-    bool createDepthStencil();
+
 };

@@ -98,7 +98,8 @@ bool ModuleD3D12::cleanUp()
 
 D3D12_CPU_DESCRIPTOR_HANDLE ModuleD3D12::getRenderTargetDescriptor() const
 {
-    return CD3DX12_CPU_DESCRIPTOR_HANDLE(renderTargetDescriptorHeap->GetCPUDescriptorHandleForHeapStart(), currentBackBufferIdx,
+    return CD3DX12_CPU_DESCRIPTOR_HANDLE(renderTargetDescriptorHeap->GetCPUDescriptorHandleForHeapStart(),
+                                         currentBackBufferIdx,
                                          device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV));
 }
 
@@ -150,13 +151,17 @@ bool ModuleD3D12::createDevice()
 
 void ModuleD3D12::resize()
 {
-    bool ok = true;
     auto currentW = wWidth;
     auto currentH = wHeight;
-    setWindowSize();
+    RECT clientRect = {};
+    GetClientRect(hWnd, &clientRect);
 
-    if (currentW != wWidth || currentH != wHeight)
+    auto newWidth = static_cast<unsigned>(clientRect.right - clientRect.left);
+    auto newHeight = static_cast<unsigned>(clientRect.bottom - clientRect.top);
+    if (newWidth > 0 && newHeight > 0 && (currentW != newWidth || currentH != newHeight))
     {
+        this->wWidth = newWidth;
+        this->wHeight = newHeight;
         flush();
         for (unsigned i = 0; i < FRAMES_IN_FLIGHT; ++i)
         {
@@ -167,22 +172,21 @@ void ModuleD3D12::resize()
 
         DXGI_SWAP_CHAIN_DESC swapChainDesc = {};
 
-        ok = SUCCEEDED(swapChain->GetDesc(&swapChainDesc));
+        bool ok = SUCCEEDED(swapChain->GetDesc(&swapChainDesc));
         ok = ok && SUCCEEDED(
             swapChain->ResizeBuffers(FRAMES_IN_FLIGHT, wWidth, wHeight, swapChainDesc.BufferDesc.Format, swapChainDesc.
                 Flags));
 
-        if (wWidth > 0 && wHeight > 0)
+        ok = ok && createRenderTargets();
+        ok = ok && createDepthStencil();
+
+        if (app->getCamera() != nullptr)
         {
-            ok = ok && createRenderTargets();
-            ok = ok && createDepthStencil();
+            app->getCamera()->onResize(wWidth, wHeight);
         }
     }
 
-    if (app->getCamera() != nullptr)
-    {
-        app->getCamera()->onResize(wWidth, wHeight);
-    }
+
 }
 
 bool ModuleD3D12::createDrawCommandQueue()
@@ -265,8 +269,8 @@ bool ModuleD3D12::createDepthStencil()
     };
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     CD3DX12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_D32_FLOAT,
-        wWidth, wHeight, 1, 0, 1, 0,
-        D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+                                                              wWidth, wHeight, 1, 0, 1, 0,
+                                                              D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
 
     bool ok = SUCCEEDED(
         device->CreateCommittedResource(&heapProps,
@@ -282,10 +286,11 @@ bool ModuleD3D12::createDepthStencil()
         };
         ok = SUCCEEDED(device->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&depthDescriptorHeap)));
         if (ok) depthDescriptorHeap->SetName(L"Depth/Stencil Heap");
-
     }
-    if (ok){
-        device->CreateDepthStencilView(depthStencilBuffer.Get(), nullptr, depthDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
+    if (ok)
+    {
+        device->CreateDepthStencilView(depthStencilBuffer.Get(), nullptr,
+                                       depthDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
     }
 
     return ok;
