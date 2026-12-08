@@ -37,6 +37,7 @@ public:
         mMode(MODE_ABSOLUTE),
         mAutoReset(true),
         mScrollWheelValue(0),
+        mScrollWheelRemainder(0.0f),
         mRelativeX(0),
         mRelativeY(0)
     {
@@ -104,6 +105,7 @@ public:
     void ResetScrollWheelValue() noexcept
     {
         mScrollWheelValue = 0;
+        mScrollWheelRemainder = 0.0f;
     }
 
     void SetWindow(SDL_Window* window)
@@ -170,7 +172,18 @@ public:
 
     void ProcessScroll(int delta)
     {
-        mScrollWheelValue += delta;
+        ProcessScrollDelta(static_cast<float>(delta));
+    }
+
+    void ProcessScrollDelta(float delta)
+    {
+        // SDL can report sub-tick (high resolution) wheel motion. Keep the
+        // fractional part so small/partial scrolls are not dropped.
+        mScrollWheelRemainder += delta;
+
+        const int whole = static_cast<int>(mScrollWheelRemainder);
+        mScrollWheelRemainder -= static_cast<float>(whole);
+        mScrollWheelValue += whole;
     }
 
     void ProcessEvent(const SDL_Event& event)
@@ -189,14 +202,15 @@ public:
             break;
 
         case SDL_EVENT_MOUSE_WHEEL:
-            // Match the DirectX convention of one notch == WHEEL_DELTA (120).
-            ProcessScroll(static_cast<int>(event.wheel.integer_y) * c_WheelDelta);
+            // Use the precise float delta rather than integer_y
+            // wheels and touchpads report sub-tick values that integer_y drops.
+            ProcessScrollDelta(event.wheel.y * static_cast<float>(c_WheelDelta));
             break;
 
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-            // Buttons are queried from the current SDL state in GetState().
-            break;
+        // case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        // case SDL_EVENT_MOUSE_BUTTON_UP:
+        //     // Buttons are queried from the current SDL state in GetState().
+        //     break;
 
         default:
             break;
@@ -214,6 +228,7 @@ private:
     Mode    mMode;
     bool    mAutoReset;
     int     mScrollWheelValue;
+    float   mScrollWheelRemainder;
     mutable float mRelativeX;
     mutable float mRelativeY;
 };
