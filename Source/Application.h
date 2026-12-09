@@ -7,6 +7,8 @@
 #include <chrono>
 #include <unordered_map>
 
+#include "imgui/ModuleUI.h"
+
 
 class ModuleSampler;
 class ModuleResources;
@@ -32,7 +34,8 @@ public:
     [[nodiscard]] ModuleResources* getResources() const { return  resources;}
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
-    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;};
+    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;}
+    [[nodiscard]] ModuleUI* getUI() const { return ui;}
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
@@ -44,7 +47,7 @@ public:
 
 
 private:
-    enum { MAX_FPS_TICKS = 30 };
+    enum { MAX_FPS_TICKS = 140 };
 
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
 
@@ -54,6 +57,7 @@ private:
     ModuleShaderDescriptors* shaderDescriptors;
     ModuleCamera* camera;
     ModuleSampler* samplers;
+    ModuleUI* ui;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;

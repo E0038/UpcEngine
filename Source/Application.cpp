@@ -6,6 +6,7 @@
 #include "dx12/ModuleResources.h"
 #include "dx12/ModuleShaderDescriptors.h"
 #include "exercises/Assignment1.h"
+#include "imgui/ModuleUI.h"
 #include "input/ModuleInput.h"
 
 
@@ -17,6 +18,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(camera = new ModuleCamera());
     modules.push_back(samplers = new ModuleSampler());
+    modules.push_back(ui = new ModuleUI());
     modules.push_back(new Assignment1());
 
 }

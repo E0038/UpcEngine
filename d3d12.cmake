@@ -69,6 +69,8 @@ add_executable(${PROJECT_NAME} WIN32
 
         Source/imgui/ImGuiPass.cpp
         Source/imgui/ImGuiPass.h
+        Source/imgui/ModuleUI.cpp
+        Source/imgui/ModuleUI.h
 
 #        We don't need to compile the exercise for the relese this might reduce some size
 #        Source/exercises/Exercise1.cpp
