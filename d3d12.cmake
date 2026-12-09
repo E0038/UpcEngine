@@ -145,6 +145,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         d3d12.lib
         dxgi.lib
         d3dcompiler.lib
+        dbghelp.lib
         gdi32.lib
         user32.lib
         shell32.lib

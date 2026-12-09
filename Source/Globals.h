@@ -19,7 +19,7 @@
 #define USE_PIX 1
 #else
 #define USE_PIX 0
-#endif 
+#endif
 
 #define _CRT_SECURE_NO_WARNINGS
 
@@ -33,7 +33,7 @@
 
 #if USE_PIX
 #include "pix3.h"
-#endif 
+#endif
 
 #include <assert.h>
 
@@ -62,7 +62,7 @@ inline size_t alignUp(size_t value, size_t alignment)
 #else
 #define BEGIN_EVENT(commandList, text)
 #define END_EVENT(commandList)
-#define SET_MARKER(commandList, text) 
+#define SET_MARKER(commandList, text)
 #endif
 #else
 //vk globals

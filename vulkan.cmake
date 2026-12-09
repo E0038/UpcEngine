@@ -293,6 +293,12 @@ if (ANDROID)
     target_link_libraries(${ENGINE_TARGET} PRIVATE android log)
 endif ()
 
+if (WIN32)
+    # MiniDumpWriteDump lives in dbghelp. The header's MSVC-only
+    # #pragma comment(lib, "dbghelp.lib") does nothing on MinGW
+    target_link_libraries(${ENGINE_TARGET} PRIVATE dbghelp)
+endif ()
+
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 #    Put here flags for MSVC
 else ()

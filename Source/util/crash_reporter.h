@@ -32,7 +32,10 @@
 #ifdef _WIN32
 #	include <windows.h>
 #	include <dbghelp.h>
-#	pragma comment(lib, "dbghelp.lib")
+// #pragma comment(lib, ...) is only understood by MSVC. MinGW/GCC needs
+#if defined(_MSC_VER)
+#pragma comment(lib, "dbghelp.lib")
+#endif
 #elif defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
 #	include <execinfo.h>
 #	include <signal.h>

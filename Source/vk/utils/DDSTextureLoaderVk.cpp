@@ -151,7 +151,7 @@ namespace
     inline void SetDebugObjectName(VkDevice device, VkImage image, const char(&name)[TNameLength]) noexcept
     {
         #if defined(VK_EXT_debug_utils) && !defined(NO_D3D12_DEBUG_NAME) && ( defined(_DEBUG) || defined(PROFILE) )
-            VkDebugUtilsObjectNameInfoEXT debugObjectNameInfo;   
+            VkDebugUtilsObjectNameInfoEXT debugObjectNameInfo;
             debugObjectNameInfo.sType        = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
             debugObjectNameInfo.pNext        = nullptr;
             debugObjectNameInfo.objectType   = VK_OBJECT_TYPE_IMAGE;
@@ -165,7 +165,7 @@ namespace
         #else
             UNREFERENCED_PARAMETER(device);
             UNREFERENCED_PARAMETER(image);
-            UNREFERENCED_PARAMETER(name);
+            // UNREFERENCED_PARAMETER(name);
         #endif
     }
 
@@ -825,12 +825,12 @@ namespace
             //Vulkan does not support palletized formats
             return VK_FORMAT_UNDEFINED;
 
-#ifdef VK_EXT_4444_formats 
+#ifdef VK_EXT_4444_formats
 
         case 115: //DXGI_FORMAT_B4G4R4A4_UNORM
             return VK_FORMAT_A4R4G4B4_UNORM_PACK16_EXT;
 
-#endif 
+#endif
 
 #if defined(VK_VERSION_1_1) && VK_VERSION_1_1
         case 130: //DXGI_FORMAT_P208
@@ -1166,7 +1166,7 @@ namespace
         case VK_FORMAT_G16_B16_R16_3PLANE_422_UNORM_KHR:
         case VK_FORMAT_G16_B16_R16_3PLANE_444_UNORM_KHR:
             return 3;
-#endif 
+#endif
         default:
             return 0;
         }
@@ -1177,7 +1177,7 @@ namespace
     //--------------------------------------------------------------------------------------
     size_t BitsPerPixel(VkFormat fmt) noexcept
     {
-        // Some of the formats (such as VK_FORMAT_ASTC_5x5_SRGB_BLOCK) have fractional BPP. 
+        // Some of the formats (such as VK_FORMAT_ASTC_5x5_SRGB_BLOCK) have fractional BPP.
         // This function rounds them up to the closest power of 2.
 
         switch (fmt)
@@ -2032,7 +2032,7 @@ namespace
             blockHeight    = 1;
             bytesPerBlock  = 6;
             break;
-#endif 
+#endif
         default:
             break;
         }
@@ -2096,7 +2096,7 @@ namespace
                 rowBytes = ((uint64_t(width) + blockWidth - 1) / blockWidth) * bytesPerElement * 2;
                 numRows  = ((uint64_t(height) + blockHeight - 1) / blockHeight);
             }
-            
+
             numBytes = rowBytes * numRows;
         }
         else if(is3PlaneFormat)
@@ -2135,7 +2135,7 @@ namespace
                 rowBytes = ((uint64_t(width) + blockWidth - 1) / blockWidth) * bytesPerElement * 2;
                 numRows  = ((uint64_t(height) + blockHeight - 1) / blockHeight);
             }
-            
+
             numBytes = rowBytes * numRows;
         }
         else if(is3PlaneFormat)
@@ -2270,7 +2270,7 @@ namespace
 
                 // No VK format maps to ISBITMASK(0x7c00,0x03e0,0x001f,0) aka D3DFMT_X1R5G5B5
 
-#ifdef VK_EXT_4444_formats 
+#ifdef VK_EXT_4444_formats
                 if(ISBITMASK(0x0f00,0x00f0,0x000f,0xf000))
                 {
                     return VK_FORMAT_A4R4G4B4_UNORM_PACK16_EXT;
@@ -2665,7 +2665,7 @@ namespace
                 size_t w = width;
                 size_t h = height;
                 size_t d = depth;
-                
+
                 for (size_t i = 0; i < mipCount; i++)
                 {
                     DDS_LOADER_RESULT surfInfoRes = GetSurfaceInfo(w, h, format, aspectPlane, &NumBytes, &RowBytes, nullptr);
@@ -3440,7 +3440,7 @@ DDS_LOADER_RESULT DDSTextureLoaderVk::LoadDDSTextureFromFileEx(
             SetDebugTextureInfo(vkDevice, fileName, *texture);
         #endif // _WIN32
 
-    
+
         if (outAlphaMode)
             *outAlphaMode = GetAlphaMode(header);
     }
