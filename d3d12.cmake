@@ -93,6 +93,10 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ShaderTable.h
         Source/dx12/ModuleCamera.cpp
         Source/dx12/ModuleCamera.h
+        Source/dx12/ModuleScene.cpp
+        Source/dx12/ModuleScene.h
+        Source/dx12/SceneRenderTarget.cpp
+        Source/dx12/SceneRenderTarget.h
 
         Source/Application.h
         Source/Application.cpp
