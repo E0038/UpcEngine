@@ -565,3 +565,16 @@ vk::raii::DeviceMemory ModuleResources::allocateImageMemory(
     });
 }
 
+std::filesystem::path ModuleResources::findAssetPath(const std::filesystem::path &relative) {
+#ifdef PLATFORM_ANDROID
+    return relative;
+#else
+    const auto currentpath= std::filesystem::current_path();
+    //already running from Game path
+    if (currentpath.filename() == "Game")
+        return  currentpath / relative;
+    else {
+        return  currentpath.parent_path().parent_path() / relative;
+    }
+#endif
+}

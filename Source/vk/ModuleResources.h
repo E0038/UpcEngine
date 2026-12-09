@@ -10,6 +10,8 @@ class ModuleVulkan;
 
 class ModuleResources : public Module {
 public:
+    [[nodiscard]] static std::filesystem::path findAssetPath(const std::filesystem::path &relative);
+
     //todo: maybe move this structs to a sperated header
     struct Buffer {
         // The memory must be declared before the buffer so the buffer is

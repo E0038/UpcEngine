@@ -8,26 +8,13 @@
 #include "Application.h"
 #include "core/ModuleCamera.h"
 #include "input/Keyboard.h"
+#include "vk/DescriptorLayout.h"
 #include "vk/ModuleShaderDescriptors.h"
 #include "vk/ModuleSampler.h"
 #include "vk/ModuleVulkan.h"
 #include "SDL3/SDL_filesystem.h"
 
 namespace {
-    // find asset path if running from build folder (or APK assets on Android)
-    std::filesystem::path findAssetPath(const std::filesystem::path &relative) {
-#ifdef PLATFORM_ANDROID
-        return relative;
-#else
-        const auto currentpath= std::filesystem::current_path();
-        //already running from Game path
-        if (currentpath.filename() == "Game")
-            return  currentpath / relative;
-        else {
-            return  currentpath.parent_path().parent_path() / relative;
-        }
-#endif
-    }
 
     // vkdd uses its own column-major math types (vkm), which match glm's memory
     // layout but are a distinct type.
@@ -38,19 +25,43 @@ namespace {
             vkdd::vec4(m[2].x, m[2].y, m[2].z, m[2].w),
             vkdd::vec4(m[3].x, m[3].y, m[3].z, m[3].w));
     }
+
+    // Ex4PS/Ex4VS binding contract (see the -fvk-bind-register flags in
+    constexpr uint32_t Ex4UniformBinding = 0;
+    constexpr uint32_t Ex4TextureBinding = 1;
+    constexpr uint32_t Ex4SamplerBinding = 2;
+
+    const DescriptorBinding asgiment_bindings[] = {
+        {
+            .binding = Ex4UniformBinding,
+            .type = vk::DescriptorType::eUniformBuffer,
+            .count = 1,
+            .stages = vk::ShaderStageFlagBits::eVertex
+        },
+        {
+            .binding = Ex4TextureBinding,
+            .type = vk::DescriptorType::eSampledImage,
+            .count = 1,
+            .stages = vk::ShaderStageFlagBits::eFragment
+        },
+        {
+            .binding = Ex4SamplerBinding,
+            .type = vk::DescriptorType::eSampler,
+            .count = 1,
+            .stages = vk::ShaderStageFlagBits::eFragment
+        },
+    };
 }
 
 void AssignmentVK1::createGraphicPipeline(const vk::ShaderModule &vertexShader,
-                                          const vk::ShaderModule &pixelShader) {
+                                          const vk::ShaderModule &pixelShader,
+                                          const DescriptorLayout &descriptorLayout) {
     auto *vk3D = app->getModuleVk();
-    auto *descriptors = app->getShaderDescriptors();
-    if (vk3D == nullptr || descriptors == nullptr) {
-        throw std::runtime_error("ModuleVulkan or ModuleVKShaderDescriptors is not available");
+    if (vk3D == nullptr) {
+        throw std::runtime_error("ModuleVulkan is not available");
     }
 
-    // The Ex4 shaders expect set 0 with binding 0 = MVP UBO, binding 1 = texture
-    // and binding 2 = sampler (see the -fvk-bind-register flags in vulkan.cmake).
-    const vk::DescriptorSetLayout setLayouts[] = {descriptors->getLayout()};
+    const vk::DescriptorSetLayout setLayouts[] = {descriptorLayout.get()};
     pipelineLayout = vk::raii::PipelineLayout(vk3D->getRaiiDevice(), vk::PipelineLayoutCreateInfo{
         .setLayoutCount = 1,
         .pSetLayouts = setLayouts
@@ -208,10 +219,16 @@ bool AssignmentVK1::init() {
         vk::raii::ShaderModule pixelShader = nullptr;
         createShadersAndBuffers(vk3D, resources, vertexShader, pixelShader);
 
-        createGraphicPipeline(*vertexShader, *pixelShader);
+        descriptorLayout = descriptors->createLayout(asgiment_bindings);
+        if (descriptorLayout == nullptr) {
+            LOG_ERROR("AssignmentVK1", "Failed to create the descriptor layout");
+            return false;
+        }
 
-        dogTexture = resources->loadTexture(findAssetPath("Assets/textures/dog.dds"), "dogTexture");
-        otherTexture = resources->loadTexture(findAssetPath("Assets/textures/wood_nomaps.jpg"), "woodTexture");
+        createGraphicPipeline(*vertexShader, *pixelShader, *descriptorLayout);
+
+        dogTexture = resources->loadTexture(ModuleResources::findAssetPath("Assets/textures/dog.dds"), "dogTexture");
+        otherTexture = resources->loadTexture(ModuleResources::findAssetPath("Assets/textures/wood_nomaps.jpg"), "woodTexture");
         if (!dogTexture || !otherTexture) {
             LOG_ERROR("AssignmentVK1", "Failed to load the textures");
             return false;
@@ -225,15 +242,16 @@ bool AssignmentVK1::init() {
                 return false;
             }
 
-            shaderTables[frame] = ShaderTable(vk3D->getRaiiDevice(), descriptors->allocTable());
+            shaderTables[frame] = descriptors->allocTable(*descriptorLayout);
             if (!shaderTables[frame]) {
                 LOG_ERROR("AssignmentVK1", "Failed to allocate a descriptor table");
                 return false;
             }
 
-            shaderTables[frame].createConstantBufferView(mvpBuffers[frame]);
-            shaderTables[frame].createTextureShaderResourceView(
-                dogTexture, samplers->getSampler(samplerType));
+            shaderTables[frame].writeUniformBuffer(Ex4UniformBinding, mvpBuffers[frame]);
+            shaderTables[frame].writeTextureWithSampler(
+                Ex4TextureBinding, Ex4SamplerBinding, dogTexture,
+                samplers->getSampler(samplerType));
         }
 
         // debug drawer equivalent
@@ -287,15 +305,13 @@ void AssignmentVK1::render() {
     if (samplerType < 0 || samplerType >= ModuleSampler::SampleTypes::MAX_SAMPLERS) {
         samplerType = ModuleSampler::SampleTypes::LINEAR_WRAP;
     }
-    if (selectedTexture < 0 || selectedTexture > 1) {
-        selectedTexture = 0;
-    }
 
     const ModuleResources::Texture &texture = selectedTexture == 0 ? dogTexture : otherTexture;
 
     // The fence for this frame-in-flight has been waited on, so it is safe to
     // rewrite this table and this UBO.
-    shaderTables[frame].createTextureShaderResourceView(texture, samplers->getSampler(samplerType));
+    shaderTables[frame].writeTextureWithSampler(Ex4TextureBinding, Ex4SamplerBinding,
+                                                texture, samplers->getSampler(samplerType));
 
     void *mapped = mvpBuffers[frame].memory.mapMemory(0, sizeof(glm::mat4));
     std::memcpy(mapped, &mvp, sizeof(glm::mat4));
@@ -409,8 +425,10 @@ bool AssignmentVK1::cleanUp() {
     dd.shutdown();
 
     // Destroy the pipeline first: it references the descriptor set layout owned
+    // by ModuleShaderDescriptors, which is cleaned up after this module.
     graphicsPipeline.clear();
     pipelineLayout.clear();
+    descriptorLayout = nullptr;
 
     for (auto &buffer: mvpBuffers) {
         buffer.buffer.clear();

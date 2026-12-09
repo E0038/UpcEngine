@@ -239,6 +239,8 @@ set(ENGINE_SOURCES
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleVulkan.h
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleResources.cpp
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleResources.h
+        ${ENGINE_ROOT_DIR}/Source/vk/DescriptorLayout.cpp
+        ${ENGINE_ROOT_DIR}/Source/vk/DescriptorLayout.h
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleSampler.cpp
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleSampler.h
         ${ENGINE_ROOT_DIR}/Source/vk/ModuleShaderDescriptors.cpp

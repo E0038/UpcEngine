@@ -8,6 +8,8 @@
 #include "vk/ShaderTable.h"
 #include "vkdd/vkdd.h"
 
+class DescriptorLayout;
+
 struct Vertex
 {
     glm::vec3 position;
@@ -16,7 +18,8 @@ struct Vertex
 
 class AssignmentVK1 : public Module {
 public:
-    void createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk::ShaderModule &pixelShader);
+    void createGraphicPipeline(const vk::ShaderModule &vertexShader, const vk::ShaderModule &pixelShader,
+                               const DescriptorLayout &descriptorLayout);
 
     void createShadersAndBuffers(ModuleVulkan *vk3D, ModuleResources *resources,
                                  vk::raii::ShaderModule &vertexShader, vk::raii::ShaderModule &pixelShader);
@@ -42,6 +45,7 @@ private:
 
     vk::raii::PipelineLayout pipelineLayout = nullptr;
     vk::raii::Pipeline graphicsPipeline = nullptr;
+    const DescriptorLayout *descriptorLayout = nullptr;
     vkdd::DebugDraw dd;
 
     bool showAxis = true;
