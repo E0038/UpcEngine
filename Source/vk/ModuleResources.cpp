@@ -221,14 +221,18 @@ ModuleResources::Texture ModuleResources::loadTexture(const std::filesystem::pat
 
 ModuleResources::Image ModuleResources::loadImage(const std::filesystem::path &fp) const {
     const std::string path = fp.string();
+    const std::vector<char> fileData = ModuleVulkan::readFile(path);
+    const auto *dataPtr = reinterpret_cast<const stbi_uc *>(fileData.data());
+    const int dataLen = static_cast<int>(fileData.size());
+
     int width = 0;
     int height = 0;
     int channels = 0;
 
     Image image;
 
-    if (stbi_is_hdr(path.c_str()) != 0) {
-        float *pixels = stbi_loadf(path.c_str(), &width, &height, &channels, 4);
+    if (stbi_is_hdr_from_memory(dataPtr, dataLen) != 0) {
+        float *pixels = stbi_loadf_from_memory(dataPtr, dataLen, &width, &height, &channels, 4);
         if (pixels == nullptr) {
             LOG_ERROR("VK", "Failed to load image '" + path + "': " +
                                     (stbi_failure_reason() ? stbi_failure_reason() : "unknown error"));
@@ -241,7 +245,7 @@ ModuleResources::Image ModuleResources::loadImage(const std::filesystem::path &f
         stbi_image_free(pixels);
         image.format = vk::Format::eR32G32B32A32Sfloat;
     } else {
-        stbi_uc *pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
+        stbi_uc *pixels = stbi_load_from_memory(dataPtr, dataLen, &width, &height, &channels, 4);
         if (pixels == nullptr) {
             LOG_ERROR("VK", "Failed to load image '" + path + "': " +
                                     (stbi_failure_reason() ? stbi_failure_reason() : "unknown error"));
@@ -314,18 +318,19 @@ ModuleResources::Texture ModuleResources::loadDDSTexture(const std::filesystem::
                                                              const char *name) const {
 //todo:  find a better loading lib for dds files
     VkImage rawImage = VK_NULL_HANDLE;
-    std::unique_ptr<uint8_t[]> ddsData;
     std::vector<DDSTextureLoaderVk::LoadedSubresourceData> ddsSubresources;
     VkImageCreateInfo ddsInfo{};
     DDSTextureLoaderVk::DDS_ALPHA_MODE alphaMode = DDSTextureLoaderVk::DDS_ALPHA_MODE_UNKNOWN;
 
     const std::string path = fp.string();
+    const std::vector<char> ddsFileData = ModuleVulkan::readFile(path);
     const vk::PhysicalDeviceProperties properties = app->getModuleVk()->getRaiiPhysicalDevice().getProperties();
     const VkPhysicalDeviceLimits *deviceLimits = properties.limits;
 
-    const DDSTextureLoaderVk::DDS_LOADER_RESULT result = DDSTextureLoaderVk::LoadDDSTextureFromFileEx(
+    const DDSTextureLoaderVk::DDS_LOADER_RESULT result = DDSTextureLoaderVk::LoadDDSTextureFromMemoryEx(
         static_cast<VkDevice>(app->getModuleVk()->getDevice()),
-        path.c_str(),
+        reinterpret_cast<const uint8_t *>(ddsFileData.data()),
+        ddsFileData.size(),
         0,
         deviceLimits,
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
@@ -333,7 +338,6 @@ ModuleResources::Texture ModuleResources::loadDDSTexture(const std::filesystem::
         DDSTextureLoaderVk::DDS_LOADER_DEFAULT,
         nullptr,
         &rawImage,
-        ddsData,
         ddsSubresources,
         &ddsInfo,
         &alphaMode);

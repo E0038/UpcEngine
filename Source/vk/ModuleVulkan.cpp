@@ -9,7 +9,9 @@
 #include <vulkan/vulkan.hpp>
 
 #include "Application.h"
+#include "core/ModuleCamera.h"
 #include "SDL3/SDL_init.h"
+#include "SDL3/SDL_iostream.h"
 #include "SDL3/SDL_vulkan.h"
 
 ModuleVulkan::ModuleVulkan() {
@@ -181,6 +183,13 @@ bool ModuleVulkan::initWindow() {
         LOG_ERROR("SDL", "Failed to create SDL window: " + std::string(SDL_GetError()));
         return false;
     }
+
+    int pixelW = 0;
+    int pixelH = 0;
+    if (SDL_GetWindowSizeInPixels(window, &pixelW, &pixelH) && pixelW > 0 && pixelH > 0) {
+        windowWidth = static_cast<uint32_t>(pixelW);
+        windowHeight = static_cast<uint32_t>(pixelH);
+    }
     return true;
 }
 
@@ -253,11 +262,13 @@ bool ModuleVulkan::createLogicalDevice() {
         vk::KHRSwapchainExtensionName,
     };
 
+    const auto availableDeviceExtensions = physicalDevice.enumerateDeviceExtensionProperties();
+
     // Device level debug utils are only needed to name objects, but the function
     // pointers are only valid when the extension is enabled on the device too.
     if (validationEnabled) {
         const bool debugUtilsSupported = std::ranges::any_of(
-            physicalDevice.enumerateDeviceExtensionProperties(), [](const vk::ExtensionProperties &extension) {
+            availableDeviceExtensions, [](const vk::ExtensionProperties &extension) {
                 return std::string_view(extension.extensionName.data()) == vk::EXTDebugUtilsExtensionName;
             });
         if (debugUtilsSupported) {
@@ -283,30 +294,63 @@ bool ModuleVulkan::createLogicalDevice() {
         return false;
     }
 
-    // query for Vulkan 1.3 features
-    vk::StructureChain<vk::PhysicalDeviceFeatures2,
-                vk::PhysicalDeviceVulkan11Features,
-                vk::PhysicalDeviceVulkan13Features>
-            featureChain = {
-                {}, // vk::PhysicalDeviceFeatures2
-                {.shaderDrawParameters = true}, // vk::PhysicalDeviceVulkan11Features
-                {.dynamicRendering = true} // vk::PhysicalDeviceVulkan13Features
-            };
+    const uint32_t deviceApiVersion = physicalDevice.getProperties().apiVersion;
+    const bool supportsVulkan13 = deviceApiVersion >= VK_API_VERSION_1_3;
 
-    // create a Device
     float queuePriority = 0.5f;
     vk::DeviceQueueCreateInfo deviceQueueCreateInfo{
         .queueFamilyIndex = queueIndex, .queueCount = 1, .pQueuePriorities = &queuePriority
     };
-    vk::DeviceCreateInfo deviceCreateInfo{
-        .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
-        .queueCreateInfoCount = 1,
-        .pQueueCreateInfos = &deviceQueueCreateInfo,
-        .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
-        .ppEnabledExtensionNames = requiredDeviceExtension.data()
-    };
 
-    device = vk::raii::Device(physicalDevice, deviceCreateInfo);
+    if (supportsVulkan13) {
+        // query for Vulkan 1.3 features
+        vk::StructureChain<vk::PhysicalDeviceFeatures2,
+                    vk::PhysicalDeviceVulkan11Features,
+                    vk::PhysicalDeviceVulkan13Features>
+                featureChain = {
+                    {}, // vk::PhysicalDeviceFeatures2
+                    {.shaderDrawParameters = true}, // vk::PhysicalDeviceVulkan11Features
+                    {.dynamicRendering = true} // vk::PhysicalDeviceVulkan13Features
+                };
+
+        vk::DeviceCreateInfo deviceCreateInfo{
+            .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
+            .queueCreateInfoCount = 1,
+            .pQueueCreateInfos = &deviceQueueCreateInfo,
+            .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
+            .ppEnabledExtensionNames = requiredDeviceExtension.data()
+        };
+
+        device = vk::raii::Device(physicalDevice, deviceCreateInfo);
+    } else {
+        const bool hasDynamicRenderingExt = std::ranges::any_of(
+            availableDeviceExtensions, [](const vk::ExtensionProperties &extension) {
+                return std::string_view(extension.extensionName.data()) == vk::KHRDynamicRenderingExtensionName;
+            });
+        if (!hasDynamicRenderingExt) {
+            LOG_ERROR("VK", "Physical device supports neither Vulkan 1.3 nor VK_KHR_dynamic_rendering");
+            return false;
+        }
+        requiredDeviceExtension.push_back(vk::KHRDynamicRenderingExtensionName);
+
+        vk::StructureChain<vk::PhysicalDeviceFeatures2,
+                    vk::PhysicalDeviceDynamicRenderingFeaturesKHR>
+                featureChain = {
+                    {},
+                    {.dynamicRendering = true}
+                };
+
+        vk::DeviceCreateInfo deviceCreateInfo{
+            .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
+            .queueCreateInfoCount = 1,
+            .pQueueCreateInfos = &deviceQueueCreateInfo,
+            .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
+            .ppEnabledExtensionNames = requiredDeviceExtension.data()
+        };
+
+        device = vk::raii::Device(physicalDevice, deviceCreateInfo);
+    }
+
     queue = vk::raii::Queue(device, queueIndex, 0);
 
     return true;
@@ -324,9 +368,14 @@ bool ModuleVulkan::createDevices() {
         auto deviceProperties = candidateDevice.getProperties();
         auto features = candidateDevice.getFeatures();
 
+#ifndef PLATFORM_ANDROID
         if (!features.geometryShader) continue;
+#endif
 
         uint32_t score = 0;
+        if (features.geometryShader) {
+            score += 100;
+        }
         auto type = deviceProperties.deviceType;
         switch (type) {
             case vk::PhysicalDeviceType::eDiscreteGpu:
@@ -409,6 +458,8 @@ bool ModuleVulkan::createSwapChain() {
                                        surfaceCapabilities.maxImageExtent.height);
         }
         swapChainExtent = extent;
+        windowWidth = extent.width;
+        windowHeight = extent.height;
 
         auto minImageCount = std::max(3u, surfaceCapabilities.minImageCount);
         if ((surfaceCapabilities.maxImageCount > 0) && (surfaceCapabilities.maxImageCount < minImageCount)) {
@@ -430,6 +481,20 @@ bool ModuleVulkan::createSwapChain() {
                                              ? vk::PresentModeKHR::eMailbox
                                              : vk::PresentModeKHR::eFifo;
 
+        vk::CompositeAlphaFlagBitsKHR compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
+        const vk::CompositeAlphaFlagBitsKHR candidateAlphas[] = {
+            vk::CompositeAlphaFlagBitsKHR::eOpaque,
+            vk::CompositeAlphaFlagBitsKHR::eInherit,
+            vk::CompositeAlphaFlagBitsKHR::ePreMultiplied,
+            vk::CompositeAlphaFlagBitsKHR::ePostMultiplied,
+        };
+        for (const auto candidate : candidateAlphas) {
+            if (surfaceCapabilities.supportedCompositeAlpha & candidate) {
+                compositeAlpha = candidate;
+                break;
+            }
+        }
+
         vk::SwapchainCreateInfoKHR swapChainCreateInfo{
             .surface = *surface,
             .minImageCount = minImageCount,
@@ -440,7 +505,7 @@ bool ModuleVulkan::createSwapChain() {
             .imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
             .imageSharingMode = vk::SharingMode::eExclusive,
             .preTransform = surfaceCapabilities.currentTransform,
-            .compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque,
+            .compositeAlpha = compositeAlpha,
             .presentMode = presentMode,
             .clipped = true
         };
@@ -481,14 +546,14 @@ bool ModuleVulkan::createImageViews() {
 }
 
 std::vector<char> ModuleVulkan::readFile(const std::string &filename) {
-    std::ifstream file(filename, std::ios::ate | std::ios::binary);
-    if (!file.is_open()) {
-        throw std::runtime_error("failed to open file!");
+    size_t dataSize = 0;
+    void *data = SDL_LoadFile(filename.c_str(), &dataSize);
+    if (data == nullptr) {
+        throw std::runtime_error("failed to open file '" + filename + "': " + SDL_GetError());
     }
-    std::vector<char> buffer(file.tellg());
-    file.seekg(0, std::ios::beg);
-    file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-    file.close();
+    const auto *bytes = static_cast<const char *>(data);
+    std::vector<char> buffer(bytes, bytes + dataSize);
+    SDL_free(data);
     return buffer;
 }
 
@@ -545,7 +610,7 @@ bool ModuleVulkan::initVulkan() {
 
 void ModuleVulkan::resize() {
     int32_t w, h;
-    SDL_GetWindowSize(window, &w, &h);
+    SDL_GetWindowSizeInPixels(window, &w, &h);
     if (w > 0 && h > 0 && (w != static_cast<int32_t>(windowWidth) || h != static_cast<int32_t>(windowHeight))) {
         windowWidth = w;
         windowHeight = h;
@@ -555,7 +620,7 @@ void ModuleVulkan::resize() {
 
 void ModuleVulkan::recreateSwapChain() {
     int32_t w, h;
-    SDL_GetWindowSize(window, &w, &h);
+    SDL_GetWindowSizeInPixels(window, &w, &h);
     if (w <= 0 || h <= 0) {
         return;
     }
@@ -571,6 +636,10 @@ void ModuleVulkan::recreateSwapChain() {
 
     if (!createSwapChain() || !createImageViews()) {
         return;
+    }
+
+    if (auto *camera = app->getCamera()) {
+        camera->onResize(windowWidth, windowHeight);
     }
 
     // Render-finished semaphores are indexed by swap chain image.

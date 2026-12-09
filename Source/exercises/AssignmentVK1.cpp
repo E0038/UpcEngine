@@ -14,8 +14,11 @@
 #include "SDL3/SDL_filesystem.h"
 
 namespace {
-    // find asset path if running from build folder
+    // find asset path if running from build folder (or APK assets on Android)
     std::filesystem::path findAssetPath(const std::filesystem::path &relative) {
+#ifdef PLATFORM_ANDROID
+        return relative;
+#else
         const auto currentpath= std::filesystem::current_path();
         //already running from Game path
         if (currentpath.filename() == "Game")
@@ -23,6 +26,7 @@ namespace {
         else {
             return  currentpath.parent_path().parent_path() / relative;
         }
+#endif
     }
 
     // vkdd uses its own column-major math types (vkm), which match glm's memory
@@ -161,8 +165,12 @@ void AssignmentVK1::createGraphicPipeline(const vk::ShaderModule &vertexShader,
 void AssignmentVK1::createShadersAndBuffers(ModuleVulkan *vk3D, ModuleResources *resources,
                                             vk::raii::ShaderModule &vertexShader,
                                             vk::raii::ShaderModule &pixelShader) {
+#ifdef PLATFORM_ANDROID
+    const std::string shaderDir = "shaders/";
+#else
     const char *basePath = SDL_GetBasePath();
     const std::string shaderDir = basePath != nullptr ? std::string(basePath) + "shaders/" : "shaders/";
+#endif
 
     const std::vector<char> vertexCode = ModuleVulkan::readFile(shaderDir + "Ex4VS.spv");
     const std::vector<char> pixelCode = ModuleVulkan::readFile(shaderDir + "Ex4PS.spv");

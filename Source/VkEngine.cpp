@@ -1,5 +1,7 @@
 #include "Globals.h"
 #include "SDL3/SDL.h"
+#include "SDL3/SDL_main.h"
+#include "SDL3/SDL_system.h"
 #include "SDL3/SDL_video.h"
 #include "SDL3/SDL_vulkan.h"
 #include "imgui.h"
@@ -39,6 +41,7 @@ bool processEvents() {
                 Mouse::Get().processMouseEvent(event);
                 break;
             case SDL_EVENT_WINDOW_RESIZED:
+            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             case SDL_EVENT_WINDOW_MAXIMIZED:
             case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
             case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -47,10 +50,12 @@ bool processEvents() {
                 break;
 
             case SDL_EVENT_WINDOW_MINIMIZED:
+            case SDL_EVENT_WILL_ENTER_BACKGROUND:
                 app->setPaused(true);
                 break;
 
             case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_DID_ENTER_FOREGROUND:
                 app->setPaused(false);
                 app->getModuleVk()->resize();
                 break;
@@ -63,7 +68,15 @@ bool processEvents() {
 
 int main(int argc, char *argv[]) {
     try {
-        CrashReporter::GetInstance().Initialize("crashes", APP_NAME, APP_VERSION_STRING);
+#ifdef PLATFORM_ANDROID
+        const char *internalStorage = SDL_GetAndroidInternalStoragePath();
+        const std::string crashDir = internalStorage != nullptr
+                                         ? std::string(internalStorage) + "/crashes"
+                                         : "crashes";
+#else
+        const std::string crashDir = "crashes";
+#endif
+        CrashReporter::GetInstance().Initialize(crashDir, APP_NAME, APP_VERSION_STRING);
         app = new Application(argc, argv);
         if (!app->init()) {
             delete app;

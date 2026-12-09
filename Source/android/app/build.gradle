@@ -1,0 +1,72 @@
+plugins {
+     id 'com.android.application'
+}
+
+def buildWithCMake = !project.hasProperty('BUILD_WITH_CMAKE') || project.property('BUILD_WITH_CMAKE').toString().toBoolean();
+def generatedAssetsDir = layout.buildDirectory.dir('generated/engine_assets')
+def generatedShadersDir = layout.buildDirectory.dir('generated/engine_shaders')
+
+android {
+    namespace = "org.libsdl.app"
+    compileSdk = 35
+    ndkVersion = "28.2.13676358"
+    defaultConfig {
+        applicationId = "org.libsdl.app"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_PLATFORM=android-30",
+                          "-DANDROID_STL=c++_static",
+                          "-DVK_SHADER_OUTPUT_DIR=${generatedShadersDir.get().asFile}/shaders"
+                // abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+                abiFilters 'arm64-v8a', 'x86_64'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    if (!project.hasProperty('EXCLUDE_NATIVE_LIBS')) {
+        sourceSets.main {
+            jniLibs.srcDir 'libs'
+            assets.srcDirs = [generatedAssetsDir, generatedShadersDir]
+        }
+        externalNativeBuild {
+            if (buildWithCMake) {
+                cmake {
+                    path '../../../CMakeLists.txt'
+                }
+            }
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}
+
+def syncEngineAssets = tasks.register('syncEngineAssets', Sync) {
+    from('../../../Game/Assets') {
+        into('Assets')
+        exclude('**/.gitignore')
+    }
+    into(generatedAssetsDir)
+}
+
+// Build the native code and sync game assets before merging assets, so all assets and compiled shaders are packaged.
+tasks.configureEach { task ->
+    def match = task.name =~ /^merge(\w+)Assets$/
+    if (match.matches()) {
+        task.dependsOn(syncEngineAssets)
+        task.dependsOn(tasks.matching { it.name == "externalNativeBuild${match.group(1)}" })
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+}

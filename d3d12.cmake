@@ -19,6 +19,17 @@ if (NOT BUILD_TEST_TEMPLATE)
 endif ()
 
 # ---------------------------------------------------------------------------
+# Shaders
+# ---------------------------------------------------------------------------
+set(HLSL_SHADER_FILES
+        Source/shaders/Ex2PixelS.hlsl
+        Source/shaders/ex2VertexS.hlsl
+        Source/shaders/Ex3ContantS.hlsl
+        Source/shaders/Ex4PS.hlsl
+        Source/shaders/Ex4VS.hlsl
+)
+
+# ---------------------------------------------------------------------------
 # Include paths
 # ---------------------------------------------------------------------------
 include_directories(Source)

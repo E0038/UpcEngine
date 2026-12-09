@@ -26,6 +26,10 @@
 #include <string>
 #include <unordered_map>
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+
 /**
  * @brief Enum for different log levels.
  */
@@ -138,12 +142,34 @@ class DebugSystem {
           "[" + tag + "] " +
           message;
 
-      // Write to console
+      // Write to console / Android logcat
+#ifdef __ANDROID__
+      int androidPriority = ANDROID_LOG_INFO;
+      switch (level) {
+        case LogLevel::Debug:
+          androidPriority = ANDROID_LOG_DEBUG;
+          break;
+        case LogLevel::Info:
+          androidPriority = ANDROID_LOG_INFO;
+          break;
+        case LogLevel::Warning:
+          androidPriority = ANDROID_LOG_WARN;
+          break;
+        case LogLevel::Error:
+          androidPriority = ANDROID_LOG_ERROR;
+          break;
+        case LogLevel::Fatal:
+          androidPriority = ANDROID_LOG_FATAL;
+          break;
+      }
+      __android_log_print(androidPriority, tag.c_str(), "%s", message.c_str());
+#else
       if (level >= LogLevel::Warning) {
         std::cerr << formattedMessage << std::endl;
       } else {
         std::cout << formattedMessage << std::endl;
       }
+#endif
 
       // Write to log file
       if (logFile.is_open()) {

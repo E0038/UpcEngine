@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <memory>
@@ -80,12 +81,8 @@ class CrashReporter
 		this->appVersion  = appVersion;
 
 // Create minidump directory if it doesn't exist
-#ifdef _WIN32
-		CreateDirectoryA(minidumpDir.c_str(), NULL);
-#else
-		std::string command = "mkdir -p " + minidumpDir;
-		system(command.c_str());
-#endif
+		std::error_code ec;
+		std::filesystem::create_directories(minidumpDir, ec);
 
 		// Install crash handlers
 		InstallCrashHandlers();
