@@ -2,6 +2,7 @@
 #include "Globals.h"
 #include "Module.h"
 #include "dx12/ModuleSampler.h"
+#include "dx12/ModuleScene.h"
 #include "dx12/ShaderTable.h"
 #include "dx12/debug/DebugDrawPass.h"
 
@@ -30,5 +31,6 @@ private:
     bool showGrid = true;
     int samplerType = ModuleSampler::SampleTypes::LINEAR_WRAP;
     int selectedTexture = 0;
+    uint32_t sceneId = ModuleScene::INVALID_SCENE_ID;
 };
 

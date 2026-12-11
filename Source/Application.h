@@ -5,15 +5,16 @@
 #include <array>
 #include <vector>
 
-#include "vk/ModuleVulkan.h"
-
+//keep all modules forward declared in this class
+class ModuleVulkan;
+class ModuleD3D12;
 class ModuleSampler;
 class ModuleResources;
 class ModuleCamera;
 class ModuleShaderDescriptors;
-class ModuleD3D12;
+class ModuleUI;
 class Module;
-class ModuleVulkan;
+class ModuleScene;
 
 class Application
 {
@@ -42,6 +43,10 @@ public:
     [[nodiscard]] ModuleD3D12* getDX12Module() const { return d3d12;}
     [[nodiscard]] uint32_t getWindowWidth() const { return  d3d12->getWindowWidth();}
     [[nodiscard]] uint32_t getWindowHeight() const { return  d3d12->getWindowHeight();}
+    [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
+    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;}
+    [[nodiscard]] ModuleUI* getUI() const { return ui;}
+    [[nodiscard]] ModuleScene* getSceneModule() const { return sceneModule;}
 #endif
 
     [[nodiscard]] ModuleResources* getResource() const { return resources;}
@@ -57,7 +62,7 @@ public:
 
 
 private:
-    enum { MAX_FPS_TICKS = 30 };
+    enum { MAX_FPS_TICKS = 140 };
 
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
 
@@ -68,7 +73,8 @@ private:
     ModuleVulkan* vk=nullptr;
     ModuleD3D12* d3d12=nullptr;
     ModuleShaderDescriptors* shaderDescriptors=nullptr;
-
+    ModuleUI* ui;
+    ModuleScene* sceneModule;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;

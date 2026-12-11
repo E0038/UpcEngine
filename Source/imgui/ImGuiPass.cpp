@@ -11,49 +11,12 @@
 #include "backends/imgui_impl_dx12.h"
 #include "dx12/ModuleD3D12.h"
 
-struct HardwareInfo
-{
-    WCHAR gpuName[128] = L"";
-    SIZE_T dedicatedVideoMemory = 0;
-    unsigned int processorCount = 0;
-    ULONGLONG totalPhysicalMemory = 0;
-};
-
-static HardwareInfo gHardwareInfo;
-static bool gHardwareInfoReady = false;
-
-static void updateHardwareInfo()
-{
-    if (gHardwareInfoReady) return;
-
-    IDXGIAdapter4* dxgiAdapter = app->getDX12Module()->getAdapter();
-    DXGI_ADAPTER_DESC1 adapterDesc = {};
-    dxgiAdapter->GetDesc1(&adapterDesc);
-
-    wcsncpy(gHardwareInfo.gpuName, adapterDesc.Description, 127);
-    gHardwareInfo.gpuName[127] = L'\0';
-    gHardwareInfo.dedicatedVideoMemory = adapterDesc.DedicatedVideoMemory;
-
-    SYSTEM_INFO systemInfo = {};
-    GetSystemInfo(&systemInfo);
-    gHardwareInfo.processorCount = systemInfo.dwNumberOfProcessors;
-
-    MEMORYSTATUSEX memoryStatusEx = {};
-    memoryStatusEx.dwLength = sizeof(memoryStatusEx);
-    if (GlobalMemoryStatusEx(&memoryStatusEx))
-    {
-        gHardwareInfo.totalPhysicalMemory = memoryStatusEx.ullTotalPhys;
-    }
-
-    gHardwareInfoReady = true;
-}
-
 ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HANDLE cpuTextHandle,
                      D3D12_GPU_DESCRIPTOR_HANDLE gpuTextHandle)
 {
     // It's not optimal but makes ImGuiPass independent from ModuleDescriptor slides
     D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
-    heapDesc.NumDescriptors = 1;
+    heapDesc.NumDescriptors = MAX_TEXTURES;
     heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
     heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 
@@ -62,8 +25,14 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
         device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
         heap->SetName(L"ImGui Descriptor Heap");
 
-        cpuTextHandle = heap->GetCPUDescriptorHandleForHeapStart();
-        gpuTextHandle = heap->GetGPUDescriptorHandleForHeapStart();
+        // this->device = device;
+        heapCpuStart = heap->GetCPUDescriptorHandleForHeapStart();
+        heapGpuStart = heap->GetGPUDescriptorHandleForHeapStart();
+        descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+
+        // Slot 0 is kept for the font atlas (legacy single SRV mode).
+        cpuTextHandle = heapCpuStart;
+        gpuTextHandle = heapGpuStart;
     }
 
     // Setup Dear ImGui context
@@ -83,11 +52,11 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
     ImGui_ImplWin32_Init(hWnd);
     ImGui_ImplDX12_InitInfo init_info;
     init_info = {};
-    init_info.Device=device;
-    init_info.NumFramesInFlight=FRAMES_IN_FLIGHT;
-    init_info.RTVFormat=DXGI_FORMAT_R8G8B8A8_UNORM;
-    init_info.LegacySingleSrvCpuDescriptor=cpuTextHandle;
-    init_info.LegacySingleSrvGpuDescriptor=gpuTextHandle;
+    init_info.Device = device;
+    init_info.NumFramesInFlight = FRAMES_IN_FLIGHT;
+    init_info.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+    init_info.LegacySingleSrvCpuDescriptor = cpuTextHandle;
+    init_info.LegacySingleSrvGpuDescriptor = gpuTextHandle;
     init_info.CommandQueue = app->getDX12Module()->getCommandQueue();
 
     // new version way
@@ -130,74 +99,6 @@ ImGuiPass::~ImGuiPass()
     ImGui::DestroyContext();
 }
 
-void hwInfoUI()
-{
-    ImGui::Begin("Hardware Info");
-
-    updateHardwareInfo();
-
-    // GPU
-    char gpuName[256];
-    WideCharToMultiByte(CP_UTF8, 0, gHardwareInfo.gpuName, -1, gpuName, (int)sizeof(gpuName), nullptr, FALSE);
-    ImGui::Text("GPU: %s", gpuName);
-
-    int gpuMemoryMB = static_cast<int>(gHardwareInfo.dedicatedVideoMemory / (1024.0 * 1024.0));
-    ImGui::Text("VRAM: %d MB", gpuMemoryMB);
-
-    // CPU
-    int processorCount = static_cast<int>(gHardwareInfo.processorCount);
-    ImGui::Text("CPU: %d logical processors", processorCount);
-
-    // RAM
-    int ramMB = static_cast<int>(gHardwareInfo.totalPhysicalMemory / (1024.0 * 1024.0));
-    ImGui::Text("RAM: %d MB", ramMB);
-
-    ImGui::End();
-}
-
-
-void SceneUI()
-{
-
-}
-
-void MainMenuUI()
-{
-    if (ImGui::BeginMainMenuBar())
-    {
-        if (ImGui::BeginMenu("File"))
-        {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Edit"))
-        {
-            if (ImGui::MenuItem("Cut", "Ctrl+X")) {}
-            if (ImGui::MenuItem("Copy", "Ctrl+C")) {}
-            if (ImGui::MenuItem("Paste", "Ctrl+V")) {}
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Help"))
-        {
-            if (ImGui::MenuItem("About"))
-            {
-                ImGui::BeginPopup("About");
-                ImGui::TextWrapped("About this Engine:");
-                ImGui::Indent();
-                ImGui::Text("○ TestEngine");
-                ImGui::Text("○ engine to learn dx12");
-                ImGui::Text("○ Made by: Sergi AN");
-                ImGui::Text("○ Libraries: ");
-                ImGui::Indent();
-                ImGui::Unindent();
-                ImGui::TextWrapped("version: 0");
-                ImGui::EndPopup();
-                ImGui::EndMenu();
-            }
-            ImGui::EndMenu();
-        }
-        ImGui::EndMainMenuBar();
-    }
-}
 
 void ImGuiPass::startFrame()
 {
@@ -207,15 +108,7 @@ void ImGuiPass::startFrame()
 
     ImGui::NewFrame();
 
-    //todo: impl
-    // MainMenuUI();
-
-    hwInfoUI();
-
-    // SceneUI();
-
-    // imgui commands
-    // ImGui::ShowDemoWindow();
+    app->getUI()->startUIComponents();
 }
 
 void ImGuiPass::record(ID3D12GraphicsCommandList* commandList)
@@ -235,4 +128,35 @@ void ImGuiPass::record(ID3D12GraphicsCommandList* commandList)
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
 
     END_EVENT(commandList);
+}
+
+UINT ImGuiPass::allocTextureSlot()
+{
+    IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to allocate texture slots");
+    IM_ASSERT(nextTextureSlot < MAX_TEXTURES && "ImGuiPass descriptor heap is full");
+    return nextTextureSlot++;
+}
+
+void ImGuiPass::updateTextureSRV(UINT slot, ID3D12Resource* resource, DXGI_FORMAT format)
+{
+    IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to create texture SRVs");
+    IM_ASSERT(slot < MAX_TEXTURES);
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+    srvDesc.Format = format;
+    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    srvDesc.Texture2D.MipLevels = 1;
+
+    app->getDX12Module()->getDevice()->CreateShaderResourceView(
+        resource,
+        &srvDesc,
+        CD3DX12_CPU_DESCRIPTOR_HANDLE(heapCpuStart, slot, descriptorSize));
+}
+
+D3D12_GPU_DESCRIPTOR_HANDLE ImGuiPass::getTextureSRV(UINT slot) const
+{
+    IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to return texture SRVs");
+    IM_ASSERT(slot < MAX_TEXTURES);
+    return CD3DX12_GPU_DESCRIPTOR_HANDLE(heapGpuStart, slot, descriptorSize);
 }

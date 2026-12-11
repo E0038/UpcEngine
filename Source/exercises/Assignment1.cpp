@@ -1,4 +1,3 @@
-
 #include "Globals.h"
 #include "Assignment1.h"
 
@@ -111,8 +110,8 @@ bool Assignment1::init()
         if (ok)
         {
             shaderTable = descriptors->allocTable();
-            shaderTable.createTextureShaderResourceView(dogTexture.Get(),0);
-            shaderTable.createTextureShaderResourceView(otherTexture.Get(),1);
+            shaderTable.createTextureShaderResourceView(dogTexture.Get(), 0);
+            shaderTable.createTextureShaderResourceView(otherTexture.Get(), 1);
         }
     }
 
@@ -121,6 +120,13 @@ bool Assignment1::init()
         debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getDX12Module()->getDrawCommandQueue());
     }
 
+    if (ok)
+    {
+        auto d3d12 = app->getDX12Module();
+        sceneId = app->getSceneModule()
+                     ->registerScene("Main Scene", d3d12->getWindowWidth(), d3d12->getWindowHeight());
+        ok = sceneId != ModuleScene::INVALID_SCENE_ID;
+    }
 
     return ok;
 }
@@ -133,7 +139,7 @@ void Assignment1::ImguiOptions()
     ImGui::Checkbox("Show axis", &showAxis);
     ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp\0",
                  ModuleSampler::SampleTypes::MAX_SAMPLERS);
-    ImGui::Combo("Texture", &selectedTexture, "Dog\0Wood(no mipmaps)\0",2);
+    ImGui::Combo("Texture", &selectedTexture, "Dog\0Wood(no mipmaps)\0", 2);
     ImGui::End();
 }
 
@@ -146,23 +152,28 @@ void Assignment1::render()
     auto camera = app->getCamera();
     auto samplers = app->getSamplers();
 
+    ModuleScene* sceneModule = app->getSceneModule();
+    SceneRenderTarget* scene = sceneModule->getScene(sceneId);
+
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
 
-    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
-        d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    commandList->ResourceBarrier(1, &barrier);
-    //in between barriers
+    // ---- Scene mode render into and imgui window ----
+    if (scene && scene->isValid())
     {
-        const LONG width = static_cast<LONG>(d3d12->getWindowWidth());
-        const LONG height = static_cast<LONG>(d3d12->getWindowHeight());
+        const LONG width = static_cast<LONG>(scene->getWidth());
+        const LONG height = static_cast<LONG>(scene->getHeight());
 
         Matrix model = Matrix::Identity;
         Matrix view = camera->getViewMatrix();
-        Matrix proj = camera->getPerspectiveProjection();
-        Matrix mvp = model * view * proj; // no transpose since I'm using row major
+        // Use the scene target aspect instead of the window aspect so the image
+        // displayed inside the Scene widget is not stretched.
+        Matrix proj = Matrix::CreatePerspectiveFieldOfView(camera->getFov(), scene->getAspectRatio(),
+                                                           camera->getNearPlane(), camera->getFarPlane());
+        Matrix mvp = model * view * proj;
 
+        scene->begin(commandList);
 
         D3D12_VIEWPORT viewport{
             .TopLeftX = 0.0, .TopLeftY = 0.0,
@@ -172,8 +183,8 @@ void Assignment1::render()
         D3D12_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
 
         float clearColor[] = {0.2f, 0.2f, 0.2f, 1.0f};
-        D3D12_CPU_DESCRIPTOR_HANDLE rt = d3d12->getRenderTargetDescriptor();
-        D3D12_CPU_DESCRIPTOR_HANDLE ds = d3d12->getDepthDescriptor()->GetCPUDescriptorHandleForHeapStart();
+        D3D12_CPU_DESCRIPTOR_HANDLE rt = scene->getRTV();
+        D3D12_CPU_DESCRIPTOR_HANDLE ds = scene->getDSV();
         commandList->ClearDepthStencilView(ds, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
         commandList->RSSetViewports(1, &viewport);
         commandList->RSSetScissorRects(1, &scissor);
@@ -200,9 +211,33 @@ void Assignment1::render()
             dd::axisTriad(ddConvert(aixisMat), 0.1f, 1.0f);
         }
 
-        debugDrawPass->record(commandList, width, height, view, proj);
-        app->getDX12Module()->getImGUI()->record(commandList); // set the vertex buffer (using the vertex buffer view)
+        debugDrawPass->record(commandList, static_cast<uint32_t>(width), static_cast<uint32_t>(height), view, proj);
+
+        scene->end(commandList);
     }
+    // back to normal window render
+    const LONG width = static_cast<LONG>(d3d12->getWindowWidth());
+    const LONG height = static_cast<LONG>(d3d12->getWindowHeight());
+
+    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+        d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    commandList->ResourceBarrier(1, &barrier);
+
+    D3D12_VIEWPORT viewport{
+        .TopLeftX = 0.0, .TopLeftY = 0.0,
+        .Width = static_cast<float>(width), .Height = static_cast<float>(height),
+        .MinDepth = 0.0, .MaxDepth = 1.0
+    };
+    D3D12_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
+
+    float clearColor[] = {0.1f, 0.1f, 0.1f, 1.0f};
+    D3D12_CPU_DESCRIPTOR_HANDLE rt = d3d12->getRenderTargetDescriptor();
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    commandList->OMSetRenderTargets(1, &rt, false, nullptr);
+    commandList->ClearRenderTargetView(rt, clearColor, 0, nullptr);
+
+    app->getDX12Module()->getImGUI()->record(commandList);
 
     //end
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET,
@@ -225,5 +260,4 @@ void Assignment1::update()
         auto camera = app->getCamera();
         camera->moveAt(Vector3(0, 5.0f, 5.0f));
     }
-
 }

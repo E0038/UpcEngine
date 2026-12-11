@@ -80,6 +80,8 @@ add_executable(${PROJECT_NAME} WIN32
 
         Source/imgui/ImGuiPass.cpp
         Source/imgui/ImGuiPass.h
+        Source/imgui/ModuleUI.cpp
+        Source/imgui/ModuleUI.h
 
 #        We don't need to compile the exercise for the relese this might reduce some size
 #        Source/exercises/Exercise1.cpp
@@ -102,6 +104,10 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ShaderTable.h
         Source/dx12/ModuleCamera.cpp
         Source/dx12/ModuleCamera.h
+        Source/dx12/ModuleScene.cpp
+        Source/dx12/ModuleScene.h
+        Source/dx12/SceneRenderTarget.cpp
+        Source/dx12/SceneRenderTarget.h
 
         Source/Application.h
         Source/Application.cpp
@@ -157,8 +163,42 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # ---------------------------------------------------------------------------
 # dependencies
 # ---------------------------------------------------------------------------
+include(FetchContent)
+FetchContent_Declare(
+        DirectXMath
+        GIT_REPOSITORY https://github.com/microsoft/DirectXMath.git
+        GIT_TAG jun2026
+        GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(DirectXMath)
+
+#fixme finish migrate to Fetch so i can remove the last dependency from vcpkg and have the project cleaner
+#[[
+#WIN PIX does not have cmake file so i have build it a bit different
+# 1. download the NuGet package
+FetchContent_Declare(
+        winpixevent
+        URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/1.0.240308001"
+)
+FetchContent_MakeAvailable(winpixevent)
+
+if(CMAKE_VS_PLATFORM_NAME STREQUAL "ARM64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+    set(PIX_ARCH "ARM64")
+else()
+    set(PIX_ARCH "x64")
+endif()
+
+# Create a CMake target manually
+add_library(WinPixEventRuntime SHARED IMPORTED)
+set_target_properties(WinPixEventRuntime PROPERTIES
+        IMPORTED_IMPLIB "${winpixevent_SOURCE_DIR}/bin/${PIX_ARCH}/WinPixEventRuntime.lib"
+        IMPORTED_LOCATION "${winpixevent_SOURCE_DIR}/bin/${PIX_ARCH}/WinPixEventRuntime.dll"
+        INTERFACE_INCLUDE_DIRECTORIES "${winpixevent_SOURCE_DIR}/include"
+        INTERFACE_COMPILE_DEFINITIONS "USE_PIX"
+)
+]]
+
 # this works but i don't want to have two instances of so I created and adapted the cmake build file in the vendored dir
-#include(FetchContent)
 #FetchContent_Declare(
 #        DirectXTex
 #        GIT_REPOSITORY https://github.com/microsoft/DirectXTex.git
@@ -174,8 +214,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
 find_package(winpixevent CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
 
-find_package(directxmath CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectXMath)
+#find_package(directxmath CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} PRIVATE DirectXMath)
 
 #find_package(directx-headers CONFIG REQUIRED)
 #target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)
