@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 #include "Application.h"
-#include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleScene.h"
 
 namespace
@@ -17,10 +16,10 @@ namespace
         ULONGLONG totalPhysicalMemory = 0;
     };
 
-    static HardwareInfo gHardwareInfo;
-    static bool showHardwareInfo = false;
-    static bool showAbout = false;
-    static bool showSceneWindow = true;
+    HardwareInfo gHardwareInfo;
+    bool showHardwareInfo = false;
+    bool showAbout = false;
+    bool showSceneWindow = true;
 
     void updateHardwareInfo()
     {

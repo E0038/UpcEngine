@@ -5,8 +5,10 @@
 #include <array>
 #include <vector>
 
-//keep all modules forward declared in this class
-class ModuleVulkan;
+//keep all modules except core vk/dx12 should be forward declared in this class
+#ifdef DRIVER_3D_VK
+#include "vk/ModuleVulkan.h"
+#endif
 class ModuleD3D12;
 class ModuleSampler;
 class ModuleResources;
@@ -73,8 +75,8 @@ private:
     ModuleVulkan* vk=nullptr;
     ModuleD3D12* d3d12=nullptr;
     ModuleShaderDescriptors* shaderDescriptors=nullptr;
-    ModuleUI* ui;
-    ModuleScene* sceneModule;
+    ModuleUI* ui = nullptr;
+    ModuleScene* sceneModule = nullptr;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;

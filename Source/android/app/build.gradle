@@ -65,6 +65,10 @@ tasks.configureEach { task ->
         task.dependsOn(syncEngineAssets)
         task.dependsOn(tasks.matching { it.name == "externalNativeBuild${match.group(1)}" })
     }
+    // The lint vital report/analysis tasks also consume the synced/generated assets.
+    if (task.name.toLowerCase().contains("lintvital")) {
+        task.dependsOn(syncEngineAssets)
+    }
 }
 
 dependencies {

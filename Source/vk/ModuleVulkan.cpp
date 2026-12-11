@@ -2,6 +2,7 @@
 #include "ModuleVulkan.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <string_view>
@@ -13,6 +14,20 @@
 #include "SDL3/SDL_init.h"
 #include "SDL3/SDL_iostream.h"
 #include "SDL3/SDL_vulkan.h"
+
+namespace {
+    std::string formatVersion(uint32_t version) {
+        return std::to_string(VK_VERSION_MAJOR(version)) + "." +
+               std::to_string(VK_VERSION_MINOR(version)) + "." +
+               std::to_string(VK_VERSION_PATCH(version));
+    }
+
+    bool hasExtension(const std::vector<vk::ExtensionProperties> &extensions, const char *name) {
+        return std::ranges::any_of(extensions, [name](const vk::ExtensionProperties &extension) {
+            return std::string_view(extension.extensionName.data()) == name;
+        });
+    }
+}
 
 ModuleVulkan::ModuleVulkan() {
 }
@@ -38,7 +53,11 @@ bool ModuleVulkan::cleanUp() {
     delete imGui; // free imgui before or imgui will not be able to free its vk references
     imGui =nullptr;
 
+    // Framebuffers reference the image views and the render pass, so destroy
+    // them first (in that order).
+    swapChainFramebuffers.clear();
     swapChainImageViews.clear();
+    swapChainRenderPass.clear();
     swapChain.clear();
     commandBuffers.clear();
     commandPool.clear();
@@ -230,8 +249,18 @@ bool ModuleVulkan::createInstance() {
     appInfo.applicationVersion = VK_MAKE_VERSION(APP_VERSION_MAJOR, APP_VERSION_MINOR, APP_VERSION_PATCH);
     appInfo.pEngineName = ENGINE_NAME;
     appInfo.engineVersion = VK_MAKE_VERSION(APP_VERSION_MAJOR, APP_VERSION_MINOR, APP_VERSION_PATCH);
-    // Request 1.4, but never more than what the installed loader actually supports.
-    appInfo.apiVersion = std::min(vk::ApiVersion14, context.enumerateInstanceVersion());
+    // The instance version is only the ceiling the loader can provide; every
+    // physical device still reports its own version. Cap the request at 1.3
+    // (the highest level this engine uses) and never ask for more than the
+    // installed loader supports. On a 1.1 device this resolves to 1.1.
+    uint32_t loaderVersion = VK_API_VERSION_1_0;
+    const auto enumerateInstanceVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
+        vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceVersion"));
+    if (enumerateInstanceVersion != nullptr) {
+        enumerateInstanceVersion(&loaderVersion);
+    }
+    instanceApiVersion = std::min(static_cast<uint32_t>(VK_API_VERSION_1_3), loaderVersion);
+    appInfo.apiVersion = instanceApiVersion;
 
     vk::InstanceCreateInfo createInfo;
     createInfo.pApplicationInfo = &appInfo;
@@ -243,6 +272,9 @@ bool ModuleVulkan::createInstance() {
     }
 
     instance = vk::raii::Instance(context, createInfo);
+
+    LOG_INFO("VK", "Instance created with Vulkan " + formatVersion(instanceApiVersion) +
+                   " (loader " + formatVersion(loaderVersion) + ")");
 
     return true;
 }
@@ -294,66 +326,91 @@ bool ModuleVulkan::createLogicalDevice() {
         return false;
     }
 
-    const uint32_t deviceApiVersion = physicalDevice.getProperties().apiVersion;
-    const bool supportsVulkan13 = deviceApiVersion >= VK_API_VERSION_1_3;
+    const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
+    deviceApiVersion = properties.apiVersion;
+    dynamicRenderingMode = detectDynamicRenderingMode(physicalDevice, properties, availableDeviceExtensions);
+
+    // Only enable the extension when we are actually going to use it. On a 1.3
+    // device the core entry points are used instead.
+    if (dynamicRenderingMode == DynamicRenderingMode::Extension) {
+        requiredDeviceExtension.push_back(vk::KHRDynamicRenderingExtensionName);
+    }
 
     float queuePriority = 0.5f;
     vk::DeviceQueueCreateInfo deviceQueueCreateInfo{
         .queueFamilyIndex = queueIndex, .queueCount = 1, .pQueuePriorities = &queuePriority
     };
 
-    if (supportsVulkan13) {
-        // query for Vulkan 1.3 features
-        vk::StructureChain<vk::PhysicalDeviceFeatures2,
-                    vk::PhysicalDeviceVulkan11Features,
-                    vk::PhysicalDeviceVulkan13Features>
-                featureChain = {
-                    {}, // vk::PhysicalDeviceFeatures2
-                    {.shaderDrawParameters = true}, // vk::PhysicalDeviceVulkan11Features
-                    {.dynamicRendering = true} // vk::PhysicalDeviceVulkan13Features
-                };
+    // Request only the features selected by the rendering path. The engine does
+    // not need shaderDrawParameters (no shader uses SV_VertexID/InstanceID) or
+    // any other optional 1.1 feature, so leaving them disabled keeps the 1.1
+    // floor as wide as possible.
+    vk::PhysicalDeviceFeatures2 features2{};
+    vk::PhysicalDeviceVulkan13Features features13{};
+    vk::PhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeaturesKHR{};
 
-        vk::DeviceCreateInfo deviceCreateInfo{
-            .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
-            .queueCreateInfoCount = 1,
-            .pQueueCreateInfos = &deviceQueueCreateInfo,
-            .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
-            .ppEnabledExtensionNames = requiredDeviceExtension.data()
-        };
-
-        device = vk::raii::Device(physicalDevice, deviceCreateInfo);
-    } else {
-        const bool hasDynamicRenderingExt = std::ranges::any_of(
-            availableDeviceExtensions, [](const vk::ExtensionProperties &extension) {
-                return std::string_view(extension.extensionName.data()) == vk::KHRDynamicRenderingExtensionName;
-            });
-        if (!hasDynamicRenderingExt) {
-            LOG_ERROR("VK", "Physical device supports neither Vulkan 1.3 nor VK_KHR_dynamic_rendering");
-            return false;
-        }
-        requiredDeviceExtension.push_back(vk::KHRDynamicRenderingExtensionName);
-
-        vk::StructureChain<vk::PhysicalDeviceFeatures2,
-                    vk::PhysicalDeviceDynamicRenderingFeaturesKHR>
-                featureChain = {
-                    {},
-                    {.dynamicRendering = true}
-                };
-
-        vk::DeviceCreateInfo deviceCreateInfo{
-            .pNext = &featureChain.get<vk::PhysicalDeviceFeatures2>(),
-            .queueCreateInfoCount = 1,
-            .pQueueCreateInfos = &deviceQueueCreateInfo,
-            .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
-            .ppEnabledExtensionNames = requiredDeviceExtension.data()
-        };
-
-        device = vk::raii::Device(physicalDevice, deviceCreateInfo);
+    if (dynamicRenderingMode == DynamicRenderingMode::Core) {
+        features13.dynamicRendering = vk::True;
+        features2.pNext = &features13;
+    } else if (dynamicRenderingMode == DynamicRenderingMode::Extension) {
+        dynamicRenderingFeaturesKHR.dynamicRendering = vk::True;
+        features2.pNext = &dynamicRenderingFeaturesKHR;
     }
+
+    vk::DeviceCreateInfo deviceCreateInfo{
+        .pNext = dynamicRenderingMode == DynamicRenderingMode::RenderPass ? nullptr : &features2,
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &deviceQueueCreateInfo,
+        .enabledExtensionCount = static_cast<uint32_t>(requiredDeviceExtension.size()),
+        .ppEnabledExtensionNames = requiredDeviceExtension.data()
+    };
+
+    device = vk::raii::Device(physicalDevice, deviceCreateInfo);
 
     queue = vk::raii::Queue(device, queueIndex, 0);
 
+    const char *renderingPathName = "render pass fallback (Vulkan 1.0/1.1)";
+    if (dynamicRenderingMode == DynamicRenderingMode::Core) {
+        renderingPathName = "Vulkan 1.3 core dynamic rendering";
+    } else if (dynamicRenderingMode == DynamicRenderingMode::Extension) {
+        renderingPathName = "VK_KHR_dynamic_rendering";
+    }
+
+    LOG_INFO("VK", "Using device '" + std::string(properties.deviceName.data()) +
+                   "' (Vulkan " + formatVersion(deviceApiVersion) +
+                   ", driver " + std::to_string(properties.driverVersion) + ")");
+    LOG_INFO("VK", std::string("Rendering path: ") + renderingPathName);
+
     return true;
+}
+
+ModuleVulkan::DynamicRenderingMode ModuleVulkan::detectDynamicRenderingMode(
+    const vk::raii::PhysicalDevice &physicalDevice,
+    const vk::PhysicalDeviceProperties &properties,
+    const std::vector<vk::ExtensionProperties> &extensions) {
+    // Optional test hook: force the 1.1 render pass path on a newer desktop so
+    // the fallback can be validated without an old phone.
+    if (std::getenv("ENGINE_VK_FORCE_RENDER_PASS") != nullptr) {
+        return DynamicRenderingMode::RenderPass;
+    }
+
+    if (properties.apiVersion >= VK_API_VERSION_1_3) {
+        auto features = physicalDevice.getFeatures2<
+            vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan13Features>();
+        if (features.template get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering) {
+            return DynamicRenderingMode::Core;
+        }
+    }
+
+    if (hasExtension(extensions, vk::KHRDynamicRenderingExtensionName)) {
+        auto features = physicalDevice.getFeatures2<
+            vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceDynamicRenderingFeaturesKHR>();
+        if (features.template get<vk::PhysicalDeviceDynamicRenderingFeaturesKHR>().dynamicRendering) {
+            return DynamicRenderingMode::Extension;
+        }
+    }
+
+    return DynamicRenderingMode::RenderPass;
 }
 
 bool ModuleVulkan::createDevices() {
@@ -366,11 +423,25 @@ bool ModuleVulkan::createDevices() {
     std::multimap<int, vk::raii::PhysicalDevice> candidates;
     for (auto &candidateDevice: physicalDevices) {
         auto deviceProperties = candidateDevice.getProperties();
-        auto features = candidateDevice.getFeatures();
+        const std::string deviceName = deviceProperties.deviceName.data();
 
-#ifndef PLATFORM_ANDROID
-        if (!features.geometryShader) continue;
-#endif
+        // 1.1 is the engine floor. Anything older cannot run the render pass
+        // fallback with the layouts/features this renderer relies on.
+        if (deviceProperties.apiVersion < VK_API_VERSION_1_1) {
+            LOG_WARNING("VK", "Skipping '" + deviceName + "': Vulkan " +
+                              formatVersion(deviceProperties.apiVersion) + " (1.1 is required)");
+            continue;
+        }
+
+        const auto deviceExtensions = candidateDevice.enumerateDeviceExtensionProperties();
+        if (!hasExtension(deviceExtensions, vk::KHRSwapchainExtensionName)) {
+            LOG_WARNING("VK", "Skipping '" + deviceName + "': VK_KHR_swapchain is not available");
+            continue;
+        }
+
+        // Geometry shaders are not used by any shader. Some desktop GPUs expose
+        // them while many mobile GPUs do not, so only use it as a scoring bonus.
+        auto features = candidateDevice.getFeatures();
 
         uint32_t score = 0;
         if (features.geometryShader) {
@@ -535,6 +606,187 @@ bool ModuleVulkan::createImageViews() {
     return true;
 }
 
+bool ModuleVulkan::createRenderPass() {
+    if (dynamicRenderingMode != DynamicRenderingMode::RenderPass) {
+        return true;
+    }
+
+    // Reuse the render pass when the swap chain format did not change. The
+    // format is normally fixed for the lifetime of a surface, and keeping the
+    // same object keeps already-created pipelines (including ImGui's) valid.
+    if (swapChainRenderPass != nullptr && renderPassFormat == swapChainSurfaceFormat.format) {
+        return true;
+    }
+
+    if (swapChainRenderPass != nullptr) {
+        LOG_WARNING("VK", "Swap chain format changed (" + std::to_string(static_cast<int>(renderPassFormat)) +
+                          " -> " + std::to_string(static_cast<int>(swapChainSurfaceFormat.format)) +
+                          "); rebuilding the render pass. Pipelines must be recreated.");
+        swapChainRenderPass.clear();
+    }
+
+    try {
+        const vk::AttachmentDescription colorAttachment{
+            .format = swapChainSurfaceFormat.format,
+            .samples = vk::SampleCountFlagBits::e1,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
+            .stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+            .initialLayout = vk::ImageLayout::eUndefined,
+            .finalLayout = vk::ImageLayout::ePresentSrcKHR
+        };
+
+        const vk::AttachmentReference colorReference{
+            .attachment = 0,
+            .layout = vk::ImageLayout::eColorAttachmentOptimal
+        };
+
+        const vk::SubpassDescription subpass{
+            .pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+            .colorAttachmentCount = 1,
+            .pColorAttachments = &colorReference
+        };
+
+        // The render pass performs the swap chain image layout transitions.
+        // This dependency makes the colour writes visible to presentation.
+        const vk::SubpassDependency dependency{
+            .srcSubpass = VK_SUBPASS_EXTERNAL,
+            .dstSubpass = 0,
+            .srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            .dstStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            .srcAccessMask = {},
+            .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite
+        };
+
+        swapChainRenderPass = vk::raii::RenderPass(device, vk::RenderPassCreateInfo{
+            .attachmentCount = 1,
+            .pAttachments = &colorAttachment,
+            .subpassCount = 1,
+            .pSubpasses = &subpass,
+            .dependencyCount = 1,
+            .pDependencies = &dependency
+        });
+        renderPassFormat = swapChainSurfaceFormat.format;
+
+        LOG_INFO("VK", "Created render pass fallback for swap chain format " +
+                       std::to_string(static_cast<int>(renderPassFormat)));
+        return true;
+    } catch (const std::exception &e) {
+        LOG_ERROR("VK", "Failed to create the render pass: " + std::string(e.what()));
+        return false;
+    }
+}
+
+bool ModuleVulkan::createFramebuffers() {
+    if (dynamicRenderingMode != DynamicRenderingMode::RenderPass) {
+        return true;
+    }
+
+    try {
+        swapChainFramebuffers.clear();
+        swapChainFramebuffers.reserve(swapChainImageViews.size());
+        for (const auto &imageView: swapChainImageViews) {
+            const vk::ImageView attachments[] = {*imageView};
+            swapChainFramebuffers.emplace_back(device, vk::FramebufferCreateInfo{
+                .renderPass = *swapChainRenderPass,
+                .attachmentCount = 1,
+                .pAttachments = attachments,
+                .width = swapChainExtent.width,
+                .height = swapChainExtent.height,
+                .layers = 1
+            });
+        }
+        return true;
+    } catch (const std::exception &e) {
+        LOG_ERROR("VK", "Failed to create swap chain framebuffers: " + std::string(e.what()));
+        return false;
+    }
+}
+
+void ModuleVulkan::beginColorPass(const vk::raii::CommandBuffer &commandBuffer, vk::ClearColorValue clearColor) {
+    const vk::Rect2D renderArea{.offset = {0, 0}, .extent = swapChainExtent};
+
+    if (usesDynamicRendering()) {
+        const vk::ImageSubresourceRange subresourceRange{
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1
+        };
+        const vk::ImageMemoryBarrier toColorAttachment{
+            .srcAccessMask = {},
+            .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+            .oldLayout = vk::ImageLayout::eUndefined,
+            .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .image = swapChainImages[currentImageIndex],
+            .subresourceRange = subresourceRange
+        };
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+                                      vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                                      {}, {}, {}, toColorAttachment);
+
+        const vk::RenderingAttachmentInfo colorAttachment{
+            .imageView = *swapChainImageViews[currentImageIndex],
+            .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eStore,
+            .clearValue = clearColor
+        };
+        const vk::RenderingInfo renderingInfo{
+            .renderArea = renderArea,
+            .layerCount = 1,
+            .colorAttachmentCount = 1,
+            .pColorAttachments = &colorAttachment
+        };
+
+        if (dynamicRenderingMode == DynamicRenderingMode::Core) {
+            commandBuffer.beginRendering(renderingInfo);
+        } else {
+            // VK_KHR_dynamic_rendering doesn't promise the core (1.3) entry
+            // point on a 1.1 driver, so use the KHR one explicitly.
+            commandBuffer.beginRenderingKHR(renderingInfo);
+        }
+        return;
+    }
+
+    vk::ClearValue clearValue{};
+    clearValue.color = clearColor;
+    commandBuffer.beginRenderPass(vk::RenderPassBeginInfo{
+        .renderPass = *swapChainRenderPass,
+        .framebuffer = *swapChainFramebuffers[currentImageIndex],
+        .renderArea = renderArea,
+        .clearValueCount = 1,
+        .pClearValues = &clearValue
+    }, vk::SubpassContents::eInline);
+}
+
+void ModuleVulkan::endColorPass(const vk::raii::CommandBuffer &commandBuffer) {
+    if (!usesDynamicRendering()) {
+        // The render pass finalLayout handles the transition to present.
+        commandBuffer.endRenderPass();
+        return;
+    }
+
+    if (dynamicRenderingMode == DynamicRenderingMode::Core) {
+        commandBuffer.endRendering();
+    } else {
+        commandBuffer.endRenderingKHR();
+    }
+
+    const vk::ImageSubresourceRange subresourceRange{
+        vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1
+    };
+    const vk::ImageMemoryBarrier toPresent{
+        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+        .dstAccessMask = {},
+        .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .newLayout = vk::ImageLayout::ePresentSrcKHR,
+        .image = swapChainImages[currentImageIndex],
+        .subresourceRange = subresourceRange
+    };
+    commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                                  vk::PipelineStageFlagBits::eBottomOfPipe,
+                                  {}, {}, {}, toPresent);
+}
+
 [[nodiscard]] vk::ShaderModule ModuleVulkan::createShaderModule(const std::vector<char> &code) const {
     vk::ShaderModuleCreateInfo createInfo{
         .codeSize = code.size() * sizeof(char), .pCode = reinterpret_cast<const uint32_t *>(code.data())
@@ -597,6 +849,13 @@ bool ModuleVulkan::initVulkan() {
         ok = ok && createDevices();
         ok = ok && createSwapChain();
         ok = ok && createImageViews();
+
+        // Only the 1.0/1.1 fallback needs these;
+        if (dynamicRenderingMode == DynamicRenderingMode::RenderPass) {
+            ok = ok && createRenderPass();
+            ok = ok && createFramebuffers();
+        }
+
         // ok = ok && createGraphicsPipeline();
         ok = ok && createCommands();
         ok = ok && createSyncObjects();
@@ -628,13 +887,15 @@ void ModuleVulkan::recreateSwapChain() {
     windowWidth = static_cast<uint32_t>(w);
     windowHeight = static_cast<uint32_t>(h);
 
-    // No frame must be in flight while the swap chain and its image views are replaced.
+    // No frame must be in flight while the swap chain, its image views and the
+    // fallback framebuffers are replaced.
     device.waitIdle();
+    swapChainFramebuffers.clear();
     swapChainImageViews.clear();
     renderFinishedSemaphores.clear();
     swapChain.clear();
 
-    if (!createSwapChain() || !createImageViews()) {
+    if (!createSwapChain() || !createImageViews() || !createRenderPass() || !createFramebuffers()) {
         return;
     }
 

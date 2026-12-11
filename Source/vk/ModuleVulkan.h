@@ -13,6 +13,17 @@ constexpr bool enableValidationLayers = true;
 
 class ModuleVulkan : public Module {
 public:
+    // How the engine presents colour into the swap chain image. The higher the
+    // mode the fewer objects the engine has to manage:
+    //   Core      -> Vulkan 1.3 dynamic rendering (core entry points)
+    //   Extension -> VK_KHR_dynamic_rendering (KHR entry points)
+    //   RenderPass-> classic render pass/framebuffer (Vulkan 1.0/1.1 floor)
+    enum class DynamicRenderingMode {
+        Core,
+        Extension,
+        RenderPass
+    };
+
     ModuleVulkan();
 
     bool cleanUp() override;
@@ -72,6 +83,26 @@ public:
     [[nodiscard]] uint32_t getWindowWidth() const { return windowWidth; }
     [[nodiscard]] uint32_t getWindowHeight() const { return windowHeight; }
 
+    // Vulkan versions actually negotiated at runtime.
+    [[nodiscard]] uint32_t getInstanceApiVersion() const { return instanceApiVersion; }
+    [[nodiscard]] uint32_t getDeviceApiVersion() const { return deviceApiVersion; }
+
+    [[nodiscard]] DynamicRenderingMode getDynamicRenderingMode() const { return dynamicRenderingMode; }
+    [[nodiscard]] bool usesDynamicRendering() const {
+        return dynamicRenderingMode != DynamicRenderingMode::RenderPass;
+    }
+    // Render pass compatible with the swap chain. Only valid in RenderPass mode.
+    [[nodiscard]] vk::RenderPass getSwapChainRenderPass() const {
+        return swapChainRenderPass != nullptr ? *swapChainRenderPass : nullptr;
+    }
+
+    // Records the swap chain image -> colour attachment transition and starts a
+    // colour pass. In dynamic rendering mode this uses vkCmdBeginRendering
+    // (core or KHR); otherwise it begins the compatible render pass. Exercise
+    // code should always use these instead of calling beginRendering directly.
+    void beginColorPass(const vk::raii::CommandBuffer &commandBuffer, vk::ClearColorValue clearColor);
+    void endColorPass(const vk::raii::CommandBuffer &commandBuffer);
+
 
 private:
     bool initWindow();
@@ -98,6 +129,16 @@ private:
 
     bool initVulkan();
 
+    static DynamicRenderingMode detectDynamicRenderingMode(
+        const vk::raii::PhysicalDevice &physicalDevice,
+        const vk::PhysicalDeviceProperties &properties,
+        const std::vector<vk::ExtensionProperties> &extensions);
+
+    // Render pass fallback used when neither core 1.3 dynamic rendering nor
+    // VK_KHR_dynamic_rendering is available. Both are no-ops in dynamic mode.
+    bool createRenderPass();
+    bool createFramebuffers();
+
     vk::raii::Context context;
     vk::raii::Instance instance = nullptr;
     vk::raii::SurfaceKHR surface = nullptr;
@@ -115,6 +156,9 @@ private:
     vk::raii::Semaphore renderFinishedSemaphore = nullptr;
     vk::raii::Fence drawFence = nullptr;
     std::vector<vk::raii::ImageView> swapChainImageViews;
+    vk::raii::RenderPass swapChainRenderPass = nullptr;
+    vk::Format renderPassFormat = vk::Format::eUndefined;
+    std::vector<vk::raii::Framebuffer> swapChainFramebuffers;
     std::vector<vk::raii::CommandBuffer> commandBuffers;
 
     std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
@@ -126,6 +170,9 @@ private:
     bool frameActive = false;
     bool validationEnabled = enableValidationLayers;
     bool debugUtilsEnabled = false;
+    uint32_t instanceApiVersion = VK_API_VERSION_1_1;
+    uint32_t deviceApiVersion = VK_API_VERSION_1_1;
+    DynamicRenderingMode dynamicRenderingMode = DynamicRenderingMode::RenderPass;
 
     //default initial size
     uint32_t windowWidth = 980;

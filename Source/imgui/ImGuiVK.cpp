@@ -55,7 +55,7 @@ ImGuiVK::ImGuiVK() {
     }
 
     ImGui_ImplVulkan_InitInfo initInfo{};
-    initInfo.ApiVersion = VK_API_VERSION_1_4;
+    initInfo.ApiVersion = vk->getInstanceApiVersion();
     initInfo.Instance = static_cast<VkInstance>(vk->getInstance());
     initInfo.PhysicalDevice = static_cast<VkPhysicalDevice>(vk->getPhysicalDevice());
     initInfo.Device = static_cast<VkDevice>(vk->getDevice());
@@ -71,14 +71,21 @@ ImGuiVK::ImGuiVK() {
     initInfo.MinImageCount = 2;
     initInfo.ImageCount = imageCount;
 
-    // The engine records every exercise with dynamic rendering, so the ImGui
-    // pipeline has to match the swap chain's color attachment format.
-    initInfo.UseDynamicRendering = true;
-    VkFormat colorFormat = static_cast<VkFormat>(vk->getSwapChainSurfaceFormat().format);
     initInfo.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
-    initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR;
-    initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
-    initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &colorFormat;
+
+    VkFormat colorFormat = static_cast<VkFormat>(vk->getSwapChainSurfaceFormat().format);
+
+    if (vk->usesDynamicRendering()) {
+        initInfo.UseDynamicRendering = true;
+        initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR;
+        initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
+        initInfo.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &colorFormat;
+    } else {
+        // Vulkan 1.0/1.1 fallback
+        initInfo.UseDynamicRendering = false;
+        initInfo.PipelineInfoMain.RenderPass = static_cast<VkRenderPass>(vk->getSwapChainRenderPass());
+        initInfo.PipelineInfoMain.Subpass = 0;
+    }
 
     if (!ImGui_ImplVulkan_Init(&initInfo)) {
         ImGui_ImplSDL3_Shutdown();

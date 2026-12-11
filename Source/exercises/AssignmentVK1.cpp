@@ -156,8 +156,7 @@ void AssignmentVK1::createGraphicPipeline(const vk::ShaderModule &vertexShader,
         .pColorAttachmentFormats = &colorFormat
     };
 
-    const vk::GraphicsPipelineCreateInfo pipelineInfo{
-        .pNext = &renderingInfo,
+    vk::GraphicsPipelineCreateInfo pipelineInfo{
         .stageCount = 2,
         .pStages = shaderStages,
         .pVertexInputState = &vertexInput,
@@ -169,6 +168,13 @@ void AssignmentVK1::createGraphicPipeline(const vk::ShaderModule &vertexShader,
         .pDynamicState = &dynamicState,
         .layout = *pipelineLayout
     };
+
+    if (vk3D->usesDynamicRendering()) {
+        pipelineInfo.pNext = &renderingInfo;
+    } else {
+        pipelineInfo.renderPass = vk3D->getSwapChainRenderPass();
+        pipelineInfo.subpass = 0;
+    }
 
     graphicsPipeline = vk::raii::Pipeline(vk3D->getRaiiDevice(), nullptr, pipelineInfo);
 }
@@ -254,6 +260,13 @@ bool AssignmentVK1::init() {
                 samplers->getSampler(samplerType));
         }
 
+        // vkdd only creates dynamic-rendering pipelines, so it cannot be used
+        // with the render pass fallback. The debug grid/axis are optional.
+        if (!vk3D->usesDynamicRendering()) {
+            LOG_WARNING("AssignmentVK1", "Debug draw disabled: dynamic rendering is not available");
+            return true;
+        }
+
         // debug drawer equivalent
         vkdd::InitInfo info;
         info.physicalDevice = vk3D->getPhysicalDevice();
@@ -318,50 +331,26 @@ void AssignmentVK1::render() {
     mvpBuffers[frame].memory.unmapMemory();
 
     vk::raii::CommandBuffer &commandBuffer = vk->getCommandBuffer();
-    const vk::Image image = vk->getCurrentImage();
     const vk::Extent2D extent = vk->getSwapChainExtent();
-
     const glm::mat4 viewProj = proj * view;
-    dd.reset();
-    if (showGrid) {
-        dd.grid(-10.0f, 10.0f, 0.0f, 1.0f, vkdd::GRAY);
+    const bool debugDrawEnabled = vk->usesDynamicRendering();
+
+    if (debugDrawEnabled) {
+        dd.reset();
+        if (showGrid) {
+            dd.grid(-10.0f, 10.0f, 0.0f, 1.0f, vkdd::GRAY);
+        }
+        if (showAxis) {
+            auto axisTransform = glm::mat4(1.0f);
+            axisTransform[3] = glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f);
+            dd.axisTriad(GLMtoVkddMatrix(axisTransform), 0.1f);
+        }
+        // vkdd uploads must happen outside the colour pass.
+        dd.update(static_cast<VkCommandBuffer>(*commandBuffer));
     }
-    if (showAxis) {
-        auto axisTransform = glm::mat4(1.0f);
-        axisTransform[3] = glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f);
-        dd.axisTriad(GLMtoVkddMatrix(axisTransform), 0.1f);
-    }
-    dd.update(static_cast<VkCommandBuffer>(*commandBuffer));
 
-    const vk::ImageSubresourceRange subresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
-
-    // Swap chain image -> color attachment, same as the DX12 PRESENT -> RENDER_TARGET barrier.
-    vk::ImageMemoryBarrier barrier{
-        .srcAccessMask = {},
-        .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
-        .oldLayout = vk::ImageLayout::eUndefined,
-        .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
-        .image = image,
-        .subresourceRange = subresourceRange
-    };
-    commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-                                  vk::PipelineStageFlagBits::eColorAttachmentOutput,
-                                  {}, {}, {}, barrier);
-
-    const vk::RenderingAttachmentInfo colorAttachment{
-        .imageView = *vk->getCurrentImageView(),
-        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
-        .loadOp = vk::AttachmentLoadOp::eClear,
-        .storeOp = vk::AttachmentStoreOp::eStore,
-        .clearValue = vk::ClearColorValue(std::array<float, 4>{0.2f, 0.2f, 0.2f, 1.0f})
-    };
-    const vk::RenderingInfo renderingInfo{
-        .renderArea = vk::Rect2D{.offset = {0, 0}, .extent = extent},
-        .layerCount = 1,
-        .colorAttachmentCount = 1,
-        .pColorAttachments = &colorAttachment
-    };
-    commandBuffer.beginRendering(renderingInfo);
+    vk->beginColorPass(commandBuffer,
+                       vk::ClearColorValue(std::array<float, 4>{0.2f, 0.2f, 0.2f, 1.0f}));
 
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *graphicsPipeline);
 
@@ -391,23 +380,15 @@ void AssignmentVK1::render() {
 
     commandBuffer.draw(6, 1, 0, 0);
 
-    // debug draw
-    dd.draw(GLMtoVkddMatrix(viewProj), static_cast<VkCommandBuffer>(*commandBuffer),
-            VkExtent2D{extent.width, extent.height});
+    if (debugDrawEnabled) {
+        dd.draw(GLMtoVkddMatrix(viewProj), static_cast<VkCommandBuffer>(*commandBuffer),
+                VkExtent2D{extent.width, extent.height});
+    }
 
     // imgui
     vk->getImgui()->record(*commandBuffer);
 
-    commandBuffer.endRendering();
-
-    // Color attachment -> present, same as the DX12 RENDER_TARGET -> PRESENT barrier.
-    barrier.srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite;
-    barrier.dstAccessMask = {};
-    barrier.oldLayout = vk::ImageLayout::eColorAttachmentOptimal;
-    barrier.newLayout = vk::ImageLayout::ePresentSrcKHR;
-    commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
-                                  vk::PipelineStageFlagBits::eBottomOfPipe,
-                                  {}, {}, {}, barrier);
+    vk->endColorPass(commandBuffer);
 }
 
 void AssignmentVK1::update() {
